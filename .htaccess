@@ -1,0 +1,82 @@
+# Root security, HTTPS, caching, compression & clean URL rewrite rules
+Options -Indexes
+ErrorDocument 404 /404.php
+ErrorDocument 500 /500.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Redirect localhost, loopback/local IPs, raw IPs, non-www, and plain HTTP to https://www.offerdime.com/
+    RewriteCond %{HTTP_HOST} !^www\.offerdime\.com(?::443)?$ [NC]
+    RewriteRule ^(.*)$ https://www.offerdime.com/$1 [R=301,L]
+
+    # Force HTTPS when already on www.offerdime.com over plain HTTP (Cloudflare/proxy safe)
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !^https$ [NC]
+    RewriteRule ^(.*)$ https://www.offerdime.com/$1 [R=301,L]
+
+    # Block direct browser access to internal folders
+    RewriteRule ^(config|includes|storage|logs|cron)(/|$) - [F,L]
+
+    # Clean SEO URLs & Regional /us/ Routes + Popup Auth Redirects
+    RewriteRule ^login\.php$ /?auth=login [R=302,L,QSA]
+    RewriteRule ^register\.php$ /?auth=register [R=302,L,QSA]
+    RewriteRule ^forgot-password\.php$ /?auth=forgot [R=302,L]
+    RewriteRule ^us/?$ index.php?geo=US [L,QSA]
+    RewriteRule ^us/deal/([a-zA-Z0-9_-]+)/?$ deal.php?slug=$1&geo=US [L,QSA]
+    RewriteRule ^us/category/?$ category.php?geo=US [L,QSA]
+    RewriteRule ^us/category/([a-zA-Z0-9_-]+)/?$ category.php?slug=$1&geo=US [L,QSA]
+    RewriteRule ^us/store/?$ store.php?geo=US [L,QSA]
+    RewriteRule ^us/store/([a-zA-Z0-9_-]+)/?$ store.php?slug=$1&geo=US [L,QSA]
+    RewriteRule ^us/deals/([a-zA-Z0-9_-]+)/?$ deals.php?slug=$1&geo=US [L,QSA]
+    RewriteRule ^us/sale/([a-zA-Z0-9_-]+)/?$ deals.php?sale=$1&geo=US [L,QSA]
+    RewriteRule ^us/search/?$ search.php?geo=US [L,QSA]
+    RewriteRule ^deal/([a-zA-Z0-9_-]+)/?$ deal.php?slug=$1 [L,QSA]
+    RewriteRule ^category/([a-zA-Z0-9_-]+)/?$ category.php?slug=$1 [L,QSA]
+    RewriteRule ^store/([a-zA-Z0-9_-]+)/?$ store.php?slug=$1 [L,QSA]
+    RewriteRule ^deals/([a-zA-Z0-9_-]+)/?$ deals.php?slug=$1 [L,QSA]
+    RewriteRule ^sale/([a-zA-Z0-9_-]+)/?$ deals.php?sale=$1 [L,QSA]
+    RewriteRule ^search/?$ search.php [L,QSA]
+    RewriteRule ^sitemap\.xml$ sitemap.php [L]
+    RewriteRule ^sitemap-stores\.xml$ sitemap.php?type=stores [L]
+    RewriteRule ^sitemap-categories\.xml$ sitemap.php?type=categories [L]
+    RewriteRule ^sitemap-deals\.xml$ sitemap.php?type=deals [L]
+    RewriteRule ^sitemap-us\.xml$ sitemap.php?type=us [L]
+</IfModule>
+
+# Security headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+</IfModule>
+
+# GZIP Compression
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json image/svg+xml application/xml
+</IfModule>
+
+# Browser Caching for Static Assets & Uploads
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/html "access plus 0 seconds"
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/x-icon "access plus 30 days"
+</IfModule>
+
+# Block direct access to SQL, log, or hidden config files
+<FilesMatch "\.(sql|env|log|ini|jsonl)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" role="img" aria-label="Ajio">
+  <rect width="180" height="56" rx="10" fill="#FFFFFF"/>
+  <text x="90" y="36" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="4" fill="#2C4152">AJIO</text>
+  <rect x="64" y="42" width="52" height="3" rx="1.5" fill="#F95B2B"/>
+</svg>

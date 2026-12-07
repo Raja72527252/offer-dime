@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" role="img" aria-label="Flipkart">
+  <rect width="180" height="56" rx="10" fill="#FFFFFF"/>
+  <rect x="20" y="13" width="28" height="30" rx="6" fill="#2874F0"/>
+  <path d="M27 17 C27 11, 41 11, 41 17" fill="none" stroke="#FFE500" stroke-width="2.4" stroke-linecap="round"/>
+  <text x="34" y="34" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="16" font-weight="800" fill="#FFE500">f</text>
+  <text x="58" y="35" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="22" font-weight="800" font-style="italic" letter-spacing="-0.5" fill="#2874F0">Flipkart</text>
+</svg>

@@ -1,0 +1,25 @@
+# Local / server secret overrides & environment files
+.env
+.env.*
+config/config.local.php
+
+# Live database exports & server backups
+/offerdime_hostinger*.sql
+storage/backups/*
+!storage/backups/.htaccess
+*.sql.gz
+*.zip
+
+# Runtime logs
+logs/*.log
+*.log
+
+# Dynamic deal upload images (keep folder tracked, keep store brand logos)
+uploads/deals/*
+!uploads/deals/.gitkeep
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

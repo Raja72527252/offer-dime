@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" role="img" aria-label="IndiGo">
+  <rect width="180" height="56" rx="10" fill="#FFFFFF"/>
+  <text x="74" y="36" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="24" font-weight="800" letter-spacing="-0.5" fill="#1B3B96">IndiGo</text>
+  <circle cx="132" cy="22" r="2.2" fill="#1B3B96"/>
+  <circle cx="139" cy="25" r="2.2" fill="#1B3B96"/>
+  <circle cx="135" cy="31" r="2.2" fill="#1B3B96"/>
+  <circle cx="144" cy="29" r="2.2" fill="#1B3B96"/>
+</svg>

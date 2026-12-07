@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" role="img" aria-label="BookMyShow">
+  <rect width="180" height="56" rx="10" fill="#FFFFFF"/>
+  <text x="58" y="34" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#334155">book</text>
+  <rect x="81" y="16" width="24" height="24" rx="4" transform="rotate(-8 93 28)" fill="#E52B49"/>
+  <text x="93" y="33" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#FFFFFF">my</text>
+  <text x="129" y="34" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#334155">show</text>
+</svg>

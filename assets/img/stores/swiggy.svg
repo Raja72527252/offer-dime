@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" role="img" aria-label="Swiggy">
+  <rect width="180" height="56" rx="10" fill="#FFFFFF"/>
+  <path d="M40 16 C33 16 28 21 28 28 C28 36 40 45 40 45 C40 45 52 36 52 28 C52 21 47 16 40 16 Z" fill="#FC8019"/>
+  <circle cx="40" cy="27" r="4.5" fill="#FFFFFF"/>
+  <text x="60" y="34" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.4" fill="#FC8019">SWIGGY</text>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 56" role="img" aria-label="Myntra">
+  <rect width="180" height="56" rx="10" fill="#FFFFFF"/>
+  <path d="M22 39 L22 18 L30 28 L38 18 L38 39" fill="none" stroke="#FF3F6C" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30 28 L38 18 L46 28 L46 39" fill="none" stroke="#F26A10" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="56" y="35" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-size="23" font-weight="800" letter-spacing="-0.4" fill="#1F2937">Myntra</text>
+</svg>
