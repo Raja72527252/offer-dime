@@ -63,6 +63,10 @@ if (PHP_SAPI !== 'cli') {
     });
 }
 
+if (isset($pdo) && $pdo instanceof PDO && function_exists('db_ensure_production_schema')) {
+    db_ensure_production_schema($pdo);
+}
+
 if (PHP_SAPI !== 'cli') {
     geo_handle_country_switch();
 }

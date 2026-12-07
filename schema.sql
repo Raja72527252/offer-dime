@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS email_otps (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   email VARCHAR(190) NOT NULL,
-  purpose ENUM('register','forgot_password') NOT NULL,
+  purpose ENUM('register','forgot_password','login') NOT NULL,
   otp_hash VARCHAR(255) NOT NULL,
   attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
   expires_at DATETIME NOT NULL,
@@ -63,9 +63,11 @@ CREATE TABLE IF NOT EXISTS stores (
   slug VARCHAR(100) NOT NULL UNIQUE,
   logo VARCHAR(255) NULL,
   domain VARCHAR(120) NOT NULL,
+  country CHAR(2) NOT NULL DEFAULT 'IN',
   affiliate_type ENUM('tag','cuelinks','none') NOT NULL DEFAULT 'cuelinks',
   affiliate_value VARCHAR(120) NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_stores_country (country)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS deals (
@@ -84,6 +86,8 @@ CREATE TABLE IF NOT EXISTS deals (
   description TEXT NULL,
   status ENUM('pending','approved','rejected','expired') NOT NULL DEFAULT 'pending',
   feed_section ENUM('hot','new','trending') NOT NULL DEFAULT 'new',
+  country CHAR(2) NOT NULL DEFAULT 'IN',
+  currency CHAR(3) NOT NULL DEFAULT 'INR',
   reject_reason VARCHAR(255) NULL,
   heat INT NOT NULL DEFAULT 0,
   views INT UNSIGNED NOT NULL DEFAULT 0,
@@ -95,6 +99,7 @@ CREATE TABLE IF NOT EXISTS deals (
   INDEX idx_deals_status_heat (status, heat),
   INDEX idx_deals_category_status (category_id, status),
   INDEX idx_deals_store_status (store_id, status),
+  INDEX idx_deals_country_status (country, status),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (category_id) REFERENCES categories(id),
   FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE SET NULL
@@ -207,7 +212,7 @@ CREATE TABLE IF NOT EXISTS point_transactions (
   user_id INT UNSIGNED NOT NULL,
   delta INT NOT NULL,
   reason VARCHAR(190) NOT NULL,
-  ref_type ENUM('deal_approved','vote_received','comment_posted','gift_redeem','admin_adjust') NOT NULL,
+  ref_type ENUM('deal_approved','vote_received','comment_posted','gift_redeem','admin_adjust','signup_bonus','deal_posted') NOT NULL,
   ref_id INT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX (user_id, created_at),
