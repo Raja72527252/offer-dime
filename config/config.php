@@ -28,10 +28,16 @@ ini_set('display_startup_errors', $isProduction ? '0' : '1');
 ini_set('log_errors', '1');
 ini_set('error_log', $logDir . DIRECTORY_SEPARATOR . 'error.log');
 
-// Load untracked credentials override (config/config.local.php) if present
-$localConfigFile = __DIR__ . '/config.local.php';
-if (is_file($localConfigFile)) {
-    require_once $localConfigFile;
+// Load untracked credentials override from config/config.local.php or parent directory (survives Hostinger Git deploys)
+foreach ([
+    __DIR__ . '/config.local.php',
+    dirname(__DIR__, 2) . '/offerdime.local.php',
+    dirname(__DIR__, 2) . '/config.local.php',
+] as $localConfigFile) {
+    if (@is_file($localConfigFile)) {
+        require_once $localConfigFile;
+        break;
+    }
 }
 
 // Secret key for hashing IPs and tokens (set real secret in config/config.local.php or OFFERDIME_APP_SECRET)

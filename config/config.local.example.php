@@ -1,6 +1,7 @@
 <?php
 /**
- * Copy this file to config/config.local.php and fill in your real server credentials.
+ * Copy this file to config/config.local.php (or ../offerdime.local.php one folder above public_html
+ * so Hostinger Git Deploy never deletes it) and fill in your real server credentials.
  * Never commit config/config.local.php to Git.
  */
 
