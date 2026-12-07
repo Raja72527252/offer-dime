@@ -769,6 +769,15 @@ document.addEventListener('DOMContentLoaded', function () {
         const tabBtns = authModalEl.querySelectorAll('#authModalTabNav [data-auth-switch]');
 
         const loginForm = document.getElementById('authLoginForm');
+        const loginPassWrap = document.getElementById('authLoginPasswordWrap');
+        const loginOtpWrap = document.getElementById('authLoginOtpWrap');
+        const loginMethodBtns = authModalEl.querySelectorAll('#authLoginMethodNav [data-login-method]');
+        const loginOtpSendForm = document.getElementById('authLoginOtpSendForm');
+        const loginOtpVerifyForm = document.getElementById('authLoginOtpVerifyForm');
+        const loginOtpEmailInput = document.getElementById('modalLoginOtpEmail');
+        const loginOtpEmailDisplay = document.getElementById('loginOtpEmailDisplay');
+        const loginOtpChangeBtn = document.getElementById('loginOtpChangeEmailBtn');
+        const loginOtpResendBtn = document.getElementById('loginOtpResendBtn');
         const registerForm = document.getElementById('authRegisterForm');
         const forgotSendForm = document.getElementById('authForgotSendForm');
         const forgotResetForm = document.getElementById('authForgotResetForm');
@@ -779,6 +788,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
         let currentAuthNext = '';
         let activeForgotEmail = '';
+        let activeLoginOtpEmail = '';
+
+        const switchLoginMethod = function (method) {
+            if (!['password', 'otp'].includes(method)) method = 'password';
+            clearAuthAlert();
+            if (loginPassWrap) loginPassWrap.classList.toggle('d-none', method !== 'password');
+            if (loginOtpWrap) loginOtpWrap.classList.toggle('d-none', method !== 'otp');
+            loginMethodBtns.forEach(function (b) {
+                b.classList.toggle('active', b.getAttribute('data-login-method') === method);
+            });
+        };
 
         const showAuthAlert = function (type, msg) {
             if (!alertEl) return;
@@ -864,6 +884,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
+            const loginMethodBtn = e.target.closest('#authModal [data-login-method]');
+            if (loginMethodBtn) {
+                e.preventDefault();
+                switchLoginMethod(loginMethodBtn.getAttribute('data-login-method') || 'password');
+                return;
+            }
+
             const unconfBtn = e.target.closest('[data-google-unconfigured]');
             if (unconfBtn) {
                 e.preventDefault();
@@ -911,6 +938,69 @@ document.addEventListener('DOMContentLoaded', function () {
                     .then(function (data) {
                         if (!data || !data.success) {
                             showAuthAlert('error', (data && data.message) || 'Login failed.');
+                            return;
+                        }
+                        showAuthAlert('success', data.message || 'Logged in!');
+                        window.location.href = data.redirect_to || window.location.href;
+                    })
+                    .catch(function () {
+                        showAuthAlert('error', 'Network error. Please try again.');
+                    });
+            });
+        }
+
+        const sendLoginOtp = function (emailVal) {
+            clearAuthAlert();
+            activeLoginOtpEmail = (emailVal || '').trim().toLowerCase();
+            return postAuthForm(loginOtpSendForm, 'login_send_otp', { email: activeLoginOtpEmail })
+                .then(function (data) {
+                    if (!data || !data.success) {
+                        showAuthAlert('error', (data && data.message) || 'Could not send login OTP.');
+                        return;
+                    }
+                    if (loginOtpEmailDisplay) loginOtpEmailDisplay.textContent = activeLoginOtpEmail;
+                    if (loginOtpSendForm) loginOtpSendForm.classList.add('d-none');
+                    if (loginOtpVerifyForm) loginOtpVerifyForm.classList.remove('d-none');
+                    showAuthAlert('success', data.message || 'OTP sent to your Gmail!');
+                    const codeEl = document.getElementById('modalLoginOtpCode');
+                    if (codeEl) codeEl.focus();
+                })
+                .catch(function () {
+                    showAuthAlert('error', 'Network error while sending OTP.');
+                });
+        };
+
+        if (loginOtpSendForm) {
+            loginOtpSendForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                sendLoginOtp(loginOtpEmailInput ? loginOtpEmailInput.value : '');
+            });
+        }
+
+        if (loginOtpResendBtn) {
+            loginOtpResendBtn.addEventListener('click', function () {
+                if (activeLoginOtpEmail) {
+                    sendLoginOtp(activeLoginOtpEmail);
+                }
+            });
+        }
+
+        if (loginOtpChangeBtn) {
+            loginOtpChangeBtn.addEventListener('click', function () {
+                clearAuthAlert();
+                if (loginOtpVerifyForm) loginOtpVerifyForm.classList.add('d-none');
+                if (loginOtpSendForm) loginOtpSendForm.classList.remove('d-none');
+            });
+        }
+
+        if (loginOtpVerifyForm) {
+            loginOtpVerifyForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                clearAuthAlert();
+                postAuthForm(loginOtpVerifyForm, 'login_verify_otp', { email: activeLoginOtpEmail })
+                    .then(function (data) {
+                        if (!data || !data.success) {
+                            showAuthAlert('error', (data && data.message) || 'Invalid OTP.');
                             return;
                         }
                         showAuthAlert('success', data.message || 'Logged in!');

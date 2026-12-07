@@ -229,46 +229,91 @@ $footerStores = array_slice(!empty($allFooterStores) ? $allFooterStores : get_st
                 <!-- Dynamic Inline Feedback -->
                 <div id="authModalAlert" class="alert d-none py-2 small mb-3" role="alert"></div>
 
-                <!-- Panel 1: Login -->
+                <!-- Panel 1: Login (Google + Password OR Gmail SMTP OTP) -->
                 <div id="authPanelLogin" data-auth-panel="login">
                     <?= render_google_auth_button('Continue with Google') ?>
 
-                    <form id="authLoginForm" novalidate>
-                        <div class="mb-3">
-                            <label for="modalLoginEmail" class="form-label fw-semibold small">Email Address</label>
-                            <input type="email" id="modalLoginEmail" name="email" class="form-control"
-                                   placeholder="you@gmail.com" autocomplete="email" required>
-                        </div>
+                    <div class="btn-group btn-group-sm w-100 mb-3" id="authLoginMethodNav" role="group" aria-label="Login Method">
+                        <button type="button" class="btn btn-outline-secondary active fw-semibold" data-login-method="password">Password</button>
+                        <button type="button" class="btn btn-outline-secondary fw-semibold" data-login-method="otp">Gmail OTP (No Password)</button>
+                    </div>
 
-                        <div class="mb-2">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label for="modalLoginPassword" class="form-label fw-semibold small mb-0">Password</label>
-                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small fw-semibold"
-                                        style="color: var(--primary);" data-auth-switch="forgot">
-                                    Forgot password?
-                                </button>
+                    <div id="authLoginPasswordWrap">
+                        <form id="authLoginForm" novalidate>
+                            <div class="mb-3">
+                                <label for="modalLoginEmail" class="form-label fw-semibold small">Email Address</label>
+                                <input type="email" id="modalLoginEmail" name="email" class="form-control"
+                                       placeholder="you@gmail.com" autocomplete="email" required>
                             </div>
-                            <div class="input-group">
-                                <input type="password" id="modalLoginPassword" name="password" class="form-control"
-                                       placeholder="Enter your password" autocomplete="current-password" required>
-                                <button type="button" class="btn password-toggle-btn" data-toggle-password="modalLoginPassword" aria-label="Show password">
-                                    <svg class="icon-eye-open" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                        <circle cx="12" cy="12" r="3"></circle>
-                                    </svg>
-                                    <svg class="icon-eye-closed d-none" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
-                                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
-                                        <path d="M1 1l22 22"></path>
-                                    </svg>
-                                </button>
-                            </div>
-                        </div>
 
-                        <button type="submit" class="btn btn-primary-custom w-100 py-2 mt-3" data-submit-label="Log In">
-                            Log In
-                        </button>
-                    </form>
+                            <div class="mb-2">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label for="modalLoginPassword" class="form-label fw-semibold small mb-0">Password</label>
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small fw-semibold"
+                                            style="color: var(--primary);" data-auth-switch="forgot">
+                                        Forgot password?
+                                    </button>
+                                </div>
+                                <div class="input-group">
+                                    <input type="password" id="modalLoginPassword" name="password" class="form-control"
+                                           placeholder="Enter your password" autocomplete="current-password" required>
+                                    <button type="button" class="btn password-toggle-btn" data-toggle-password="modalLoginPassword" aria-label="Show password">
+                                        <svg class="icon-eye-open" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                        </svg>
+                                        <svg class="icon-eye-closed d-none" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                                            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                                            <path d="M1 1l22 22"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary-custom w-100 py-2 mt-3" data-submit-label="Log In">
+                                Log In
+                            </button>
+                        </form>
+                    </div>
+
+                    <div id="authLoginOtpWrap" class="d-none">
+                        <form id="authLoginOtpSendForm" novalidate>
+                            <div class="mb-3">
+                                <label for="modalLoginOtpEmail" class="form-label fw-semibold small">Gmail / Email Address</label>
+                                <input type="email" id="modalLoginOtpEmail" name="email" class="form-control"
+                                       placeholder="you@gmail.com" autocomplete="email" required>
+                                <div class="form-text small">Receive a 6-digit login code on your Gmail — works for new &amp; existing accounts.</div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary-custom w-100 py-2" data-submit-label="Send Login OTP to Gmail">
+                                Send Login OTP to Gmail
+                            </button>
+                        </form>
+
+                        <form id="authLoginOtpVerifyForm" class="d-none" novalidate>
+                            <div class="d-flex justify-content-between align-items-center bg-light border rounded-3 px-3 py-2 mb-3 small">
+                                <span class="text-truncate me-2">OTP sent to <strong id="loginOtpEmailDisplay"></strong></span>
+                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none flex-shrink-0" id="loginOtpChangeEmailBtn">Change</button>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label for="modalLoginOtpCode" class="form-label fw-semibold small mb-0">6-Digit Gmail OTP</label>
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small fw-semibold"
+                                            style="color: var(--primary);" id="loginOtpResendBtn">
+                                        Resend OTP
+                                    </button>
+                                </div>
+                                <input type="text" id="modalLoginOtpCode" name="otp" class="form-control text-center fw-bold fs-5"
+                                       style="letter-spacing: 0.35em;" inputmode="numeric" maxlength="6" placeholder="000000" required>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary-custom w-100 py-2" data-submit-label="Verify OTP &amp; Log In">
+                                Verify OTP &amp; Log In
+                            </button>
+                        </form>
+                    </div>
 
                     <p class="text-center small text-muted-custom mt-3 mb-0">
                         Don&rsquo;t have an account?

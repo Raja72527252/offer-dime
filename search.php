@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 auto_expire_overdue_deals();
+geo_maybe_redirect_homepage_to_us();
 
 $activeCountry = geo_active_country();
 $isUsRegion = ($activeCountry === 'US');

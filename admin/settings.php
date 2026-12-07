@@ -1314,13 +1314,13 @@ require_once __DIR__ . '/_header.php';
             <!-- Tab 5: Gmail SMTP (OTP) -->
             <div class="tab-pane fade <?= $activeTab === 'smtp' ? 'show active' : '' ?>" id="pane-smtp" role="tabpanel" aria-labelledby="tab-btn-smtp">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                    <h3 class="h6 fw-bold mb-0">Gmail SMTP (Forgot Password OTP Emails)</h3>
+                    <h3 class="h6 fw-bold mb-0">Gmail SMTP (Login &amp; Forgot Password OTP Emails)</h3>
                     <span class="badge <?= $smtpEnabledNow ? 'text-bg-success' : 'text-bg-secondary' ?>">
                         <?= $smtpEnabledNow ? 'Configured' : 'Not Configured' ?>
                     </span>
                 </div>
                 <p class="text-muted small mb-3">
-                    Send 6-digit Forgot Password OTP codes directly to users&rsquo; Gmail accounts via a Gmail App Password.
+                    Send 6-digit Login &amp; Forgot Password OTP codes directly to users&rsquo; Gmail accounts via a Gmail App Password.
                 </p>
 
                 <div class="row g-3">

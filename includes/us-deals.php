@@ -214,22 +214,35 @@ function us_seed_top_brands_and_logos(PDO $pdo, bool $fetchRemoteLogos = true): 
             $seeded++;
         }
 
-        // Check existing logo file is actually present on disk (or svg placeholder only if better remote PNG wanted)
+        // Check existing logo file is actually present on disk, preferring tracked assets or raster store logos
         $needsLogo = ($currLogo === '' || !is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $currLogo)));
         if ($needsLogo || ($fetchRemoteLogos && str_ends_with($currLogo, '.svg'))) {
             $savedLogo = null;
-            if ($fetchRemoteLogos && function_exists('cuelinks_save_store_logo')) {
+            $safeBrandSlug = preg_replace('/[^a-z0-9_-]/i', '-', strtolower($b['slug'])) ?: 'store';
+            foreach (['assets/img/stores/' . $safeBrandSlug . '.svg', 'uploads/stores/' . $safeBrandSlug . '.png', 'uploads/stores/' . $safeBrandSlug . '.jpg', 'uploads/stores/' . $safeBrandSlug . '.webp', 'uploads/stores/' . $safeBrandSlug . '.gif'] as $candRel) {
+                $candAbs = dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $candRel);
+                if (is_file($candAbs) && filesize($candAbs) >= 120) {
+                    $savedLogo = $candRel;
+                    break;
+                }
+            }
+            if ($savedLogo === null && $fetchRemoteLogos && function_exists('cuelinks_save_store_logo')) {
                 $domKey = strtolower(preg_replace('/^www\./i', '', $b['domain']) ?? $b['domain']);
                 if (!empty($cueLogoMap[$domKey])) {
                     $savedLogo = cuelinks_save_store_logo($cueLogoMap[$domKey], $b['slug']);
                 }
                 if ($savedLogo === null) {
-                    $faviconUrl = 'https://www.google.com/s2/favicons?domain=' . rawurlencode($domKey) . '&sz=128';
+                    $faviconUrl = 'https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://' . rawurlencode($domKey) . '&size=128';
                     $savedLogo = cuelinks_save_store_logo($faviconUrl, $b['slug']);
                 }
             }
             if ($savedLogo === null) {
-                $savedLogo = us_generate_svg_logo($b['name'], $b['slug']);
+                $svgCand = 'uploads/stores/' . $safeBrandSlug . '.svg';
+                if (is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $svgCand))) {
+                    $savedLogo = $svgCand;
+                } else {
+                    $savedLogo = us_generate_svg_logo($b['name'], $b['slug']);
+                }
             }
             if ($savedLogo !== null && $savedLogo !== $currLogo) {
                 $updLogo->execute([$savedLogo, $storeId]);
@@ -241,6 +254,70 @@ function us_seed_top_brands_and_logos(PDO $pdo, bool $fetchRemoteLogos = true): 
     get_stores(true);
     setting_reset_cache();
     return ['seeded' => $seeded, 'logos_updated' => $logosUpdated, 'removed_9to5toys' => $removed];
+}
+
+/**
+ * One-time idempotent auto-sync ensuring all 100 Top US Brands exist in `stores` and every
+ * India & US store has a verified local logo file on disk (no blank logos on Hostinger or local).
+ */
+function stores_ensure_catalog_and_logos(PDO $pdo, bool $allowRemoteFetch = false): void
+{
+    static $checkedThisReq = false;
+    if ($checkedThisReq) {
+        return;
+    }
+    $checkedThisReq = true;
+
+    $targetVer = '20261207_v3';
+    if (setting('stores_sync_ver', '') === $targetVer) {
+        return;
+    }
+
+    try {
+        us_seed_top_brands_and_logos($pdo, $allowRemoteFetch);
+
+        $rootDir = dirname(__DIR__);
+        $rows = $pdo->query('SELECT id, name, slug, logo FROM stores')->fetchAll(PDO::FETCH_ASSOC);
+        $updLogo = $pdo->prepare('UPDATE stores SET logo = ? WHERE id = ?');
+
+        foreach ($rows as $row) {
+            $slug = trim((string) ($row['slug'] ?? ''));
+            $curr = trim((string) ($row['logo'] ?? ''));
+            $currAbs = $curr !== '' ? ($rootDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, ltrim($curr, '/'))) : '';
+            if ($curr !== '' && is_file($currAbs) && filesize($currAbs) >= 100) {
+                continue;
+            }
+
+            $safeSlug = preg_replace('/[^a-z0-9_-]/i', '-', strtolower($slug)) ?: 'store';
+            $resolved = null;
+            foreach ([
+                'assets/img/stores/' . $safeSlug . '.svg',
+                'uploads/stores/' . $safeSlug . '.png',
+                'uploads/stores/' . $safeSlug . '.jpg',
+                'uploads/stores/' . $safeSlug . '.webp',
+                'uploads/stores/' . $safeSlug . '.gif',
+                'uploads/stores/' . $safeSlug . '.svg',
+            ] as $candRel) {
+                if (is_file($rootDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $candRel))) {
+                    $resolved = $candRel;
+                    break;
+                }
+            }
+            if ($resolved === null) {
+                $resolved = us_generate_svg_logo((string) ($row['name'] ?? $safeSlug), $safeSlug);
+            }
+            if ($resolved !== null) {
+                $updLogo->execute([$resolved, (int) $row['id']]);
+            }
+        }
+
+        $pdo->prepare('INSERT INTO settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)')
+            ->execute(['stores_sync_ver', $targetVer]);
+        get_stores(true);
+        setting_reset_cache();
+    } catch (Throwable $e) {
+        error_log('stores_ensure_catalog_and_logos failed: ' . $e->getMessage());
+    }
 }
 
 /**
@@ -520,14 +597,49 @@ function us_import_cuelinks_offer(
         }
     }
 
-    // Image resolution: offer image -> campaign image (strictly clean local store)
+    // Real product/post image first (strict dimensions check), then page og:image scrape, then store/campaign brand logo
     $localImage = null;
-    $imgCand = trim((string) ($offer['image_url'] ?? ($campLogo !== '' ? $campLogo : '')));
-    if ($imgCand !== '' && !cuelinks_is_junk_image_url($imgCand) && !str_contains(strtolower($imgCand), 'placeholder')) {
-        if (!array_key_exists($imgCand, $imgCache)) {
-            $imgCache[$imgCand] = cuelinks_download_image($imgCand, false, $cleanDest);
+    $directImgUrl = trim((string) ($offer['image_url'] ?? ''));
+    if (is_http_url($directImgUrl) && !cuelinks_is_junk_image_url($directImgUrl)) {
+        if (!array_key_exists($directImgUrl, $imgCache)) {
+            $imgCache[$directImgUrl] = cuelinks_download_image($directImgUrl, true, $cleanDest);
         }
-        $localImage = $imgCache[$imgCand];
+        $localImage = $imgCache[$directImgUrl];
+    }
+    if ($localImage === null && is_http_url($cleanDest) && function_exists('cuelinks_extract_product_image_url')) {
+        $imgHost = strtolower((string) parse_url($cleanDest, PHP_URL_HOST));
+        if ($imgHost !== '' && ($blockedHosts[$imgHost] ?? 0) < 3) {
+            $scrapeHttp = 0;
+            $prodImgUrl = cuelinks_extract_product_image_url($cleanDest, $title, $scrapeHttp);
+            if ($prodImgUrl !== null) {
+                if (!array_key_exists($prodImgUrl, $imgCache)) {
+                    $imgCache[$prodImgUrl] = cuelinks_download_image($prodImgUrl, true, $cleanDest);
+                }
+                $localImage = $imgCache[$prodImgUrl];
+            } elseif (in_array($scrapeHttp, [0, 403, 429], true)) {
+                $blockedHosts[$imgHost] = (int) ($blockedHosts[$imgHost] ?? 0) + 1;
+            }
+        }
+    }
+    if ($localImage === null && is_http_url($directImgUrl) && !str_contains(strtolower($directImgUrl), 'placeholder')) {
+        if (!array_key_exists('ns:' . $directImgUrl, $imgCache)) {
+            $imgCache['ns:' . $directImgUrl] = cuelinks_download_image($directImgUrl, false, $cleanDest);
+        }
+        $localImage = $imgCache['ns:' . $directImgUrl];
+    }
+    if ($localImage === null && $campLogo !== '' && is_http_url($campLogo) && !str_contains(strtolower($campLogo), 'placeholder-campaign')) {
+        if (!array_key_exists('camp:' . $campLogo, $imgCache)) {
+            $imgCache['camp:' . $campLogo] = cuelinks_download_image($campLogo, false, $cleanDest);
+        }
+        $localImage = $imgCache['camp:' . $campLogo];
+    }
+    if ($localImage === null && $storeId !== null && $storeId > 0) {
+        $stLogoStmt = $pdo->prepare('SELECT logo FROM stores WHERE id = ? LIMIT 1');
+        $stLogoStmt->execute([$storeId]);
+        $stLogoRel = trim((string) $stLogoStmt->fetchColumn());
+        if ($stLogoRel !== '') {
+            $localImage = cuelinks_clone_local_image_to_deal($stLogoRel);
+        }
     }
 
     $feedSection = ($usRank !== null) ? 'hot' : 'new';

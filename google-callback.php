@@ -17,7 +17,44 @@ $expectedState = (string) ($_SESSION['google_oauth_state'] ?? '');
 $next = (string) ($_SESSION['google_oauth_next'] ?? '');
 unset($_SESSION['google_oauth_state'], $_SESSION['google_oauth_next']);
 
-if ($state === '' || $expectedState === '' || !hash_equals($expectedState, $state)) {
+$stateValid = ($state !== '' && $expectedState !== '' && hash_equals($expectedState, $state));
+
+// Fallback verification via HMAC-signed short-lived HttpOnly cookie
+if (!$stateValid && $state !== '' && !empty($_COOKIE['od_goauth_state'])) {
+    $decodedCookie = json_decode((string) base64_decode((string) $_COOKIE['od_goauth_state'], true), true);
+    if (is_array($decodedCookie) && isset($decodedCookie['n'], $decodedCookie['e'], $decodedCookie['nx'], $decodedCookie['s'])) {
+        $cNonce = (string) $decodedCookie['n'];
+        $cExp = (int) $decodedCookie['e'];
+        $cNext = (string) $decodedCookie['nx'];
+        $cState = (string) $decodedCookie['s'];
+        $expectedHmac = $cNonce . '.' . hash_hmac('sha256', $cNonce . '|' . $cExp . '|' . $cNext, APP_SECRET);
+        if ($cExp >= time() && hash_equals($expectedHmac, $cState) && hash_equals($cState, $state)) {
+            $stateValid = true;
+            if ($next === '' && is_safe_local_next($cNext)) {
+                $next = $cNext;
+            }
+        }
+    }
+}
+
+if (!empty($_COOKIE['od_goauth_state'])) {
+    $isHttpsCb = (
+        (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443)
+        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+    );
+    setcookie('od_goauth_state', '', [
+        'expires'  => time() - 3600,
+        'path'     => '/',
+        'domain'   => '',
+        'secure'   => $isHttpsCb && defined('APP_ENV') && in_array(APP_ENV, ['live', 'production'], true),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+if (!$stateValid) {
+    error_log('Google OAuth invalid state: session=' . ($expectedState !== '' ? 'set' : 'empty') . ', cookie=' . (!empty($_COOKIE['od_goauth_state']) ? 'set' : 'empty'));
     flash_set('error', 'Invalid Google login state. Please try again.');
     redirect('?auth=login');
 }

@@ -1390,11 +1390,36 @@ function deal_image_exists(?string $imagePath): bool
 }
 
 /**
- * Fetch ordered gallery images for a deal, falling back to deals.image if deal_images is empty.
+ * Resolve verified brand/store logo path for a deal or store row using cached get_stores().
+ */
+function deal_store_logo(array $row): string
+{
+    $direct = trim((string) ($row['store_logo'] ?? ($row['logo'] ?? '')));
+    if ($direct !== '' && deal_image_exists($direct)) {
+        return $direct;
+    }
+
+    $storeId = (int) ($row['store_id'] ?? 0);
+    $storeSlug = strtolower(trim((string) ($row['store_slug'] ?? ($row['slug'] ?? ''))));
+    foreach (get_stores() as $st) {
+        if (($storeId > 0 && (int) ($st['id'] ?? 0) === $storeId) || ($storeSlug !== '' && strtolower((string) ($st['slug'] ?? '')) === $storeSlug)) {
+            $logo = trim((string) ($st['logo'] ?? ''));
+            if ($logo !== '' && deal_image_exists($logo)) {
+                return $logo;
+            }
+            break;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Fetch ordered gallery images for a deal, falling back to deals.image or verified store logo.
  *
  * @return array<int, array{id: int, image_path: string, sort_order: int}>
  */
-function get_deal_images(int $dealId, ?string $fallbackImage = null): array
+function get_deal_images(int $dealId, ?string $fallbackImage = null, ?string $storeLogoFallback = null): array
 {
     global $pdo;
     $rows = [];
@@ -1433,6 +1458,15 @@ function get_deal_images(int $dealId, ?string $fallbackImage = null): array
         return [[
             'id'         => 0,
             'image_path' => $cleanFallback,
+            'sort_order' => 0,
+        ]];
+    }
+
+    $cleanStoreLogo = trim((string) $storeLogoFallback);
+    if ($cleanStoreLogo !== '' && deal_image_exists($cleanStoreLogo)) {
+        return [[
+            'id'         => 0,
+            'image_path' => $cleanStoreLogo,
             'sort_order' => 0,
         ]];
     }
@@ -1667,6 +1701,9 @@ function deal_card(array $deal, int $userVote = 0, bool $isBookmarked = false, b
     $coupon = trim((string) ($deal['coupon_code'] ?? ''));
     $imgAlt = (string) $deal['title'] . ($isUsDeal ? ' US deal' : ' price in India') . ($storeName !== '' ? (' at ' . $storeName) : '');
     $imgPerfAttr = $isPriority ? 'fetchpriority="high"' : 'loading="lazy"';
+    $storeLogoRel = deal_store_logo($deal);
+    $hasDealOwnImg = (!empty($deal['image']) && deal_image_exists((string) $deal['image']));
+    $thumbImgRel = $hasDealOwnImg ? (string) $deal['image'] : $storeLogoRel;
 
     ob_start();
     ?>
@@ -1674,12 +1711,12 @@ function deal_card(array $deal, int $userVote = 0, bool $isBookmarked = false, b
         <div class="deal-card-grid">
             <!-- Thumbnail (122x122 desktop / 78x78 mobile) -->
             <a href="<?= e($detailHref) ?>" class="deal-thumb-wrap flex-shrink-0 text-decoration-none">
-                <?php if (!empty($deal['image']) && deal_image_exists((string) $deal['image'])): ?>
-                    <img src="<?= e(url((string) $deal['image'])) ?>"
+                <?php if ($thumbImgRel !== ''): ?>
+                    <img src="<?= e(url($thumbImgRel)) ?>"
                          alt="<?= e($imgAlt) ?>"
                          width="122"
                          height="122"
-                         class="deal-thumb-img"
+                         class="deal-thumb-img<?= $hasDealOwnImg ? '' : ' p-2 bg-white' ?>"
                          <?= $imgPerfAttr ?>
                          decoding="async">
                 <?php else: ?>
@@ -1745,11 +1782,19 @@ function deal_card(array $deal, int $userVote = 0, bool $isBookmarked = false, b
                     <?php if ($storeName !== ''): ?>
                         <span class="text-muted-custom">&middot;</span>
                         <?php if ($storeSlug !== ''): ?>
-                            <a href="<?= e(store_url($storeSlug)) ?>" class="small fw-semibold text-muted-custom text-decoration-none">
-                                <?= e($storeName) ?>
+                            <a href="<?= e(store_url($storeSlug, $dealCountry)) ?>" class="small fw-semibold text-muted-custom text-decoration-none d-inline-flex align-items-center gap-1">
+                                <?php if ($storeLogoRel !== ''): ?>
+                                    <img src="<?= e(url($storeLogoRel)) ?>" alt="" width="16" height="16" class="rounded-1 object-fit-contain" loading="lazy">
+                                <?php endif; ?>
+                                <span><?= e($storeName) ?></span>
                             </a>
                         <?php else: ?>
-                            <span class="small fw-semibold text-muted-custom"><?= e($storeName) ?></span>
+                            <span class="small fw-semibold text-muted-custom d-inline-flex align-items-center gap-1">
+                                <?php if ($storeLogoRel !== ''): ?>
+                                    <img src="<?= e(url($storeLogoRel)) ?>" alt="" width="16" height="16" class="rounded-1 object-fit-contain" loading="lazy">
+                                <?php endif; ?>
+                                <span><?= e($storeName) ?></span>
+                            </span>
                         <?php endif; ?>
                     <?php endif; ?>
                 </div>

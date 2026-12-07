@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 auto_expire_overdue_deals();
+stores_ensure_catalog_and_logos($pdo, false);
+geo_maybe_redirect_homepage_to_us();
 
 $slug = trim((string) ($_GET['slug'] ?? ''));
 $activeCountry = geo_active_country();
@@ -41,16 +43,19 @@ if ($slug === '') {
     </div>
     <div class="row g-3">
         <?php foreach ($storesList as $st): ?>
-            <?php $isTopBrand = ((int) ($st['top_rank'] ?? 9999)) <= 100; ?>
+            <?php
+            $isTopBrand = ((int) ($st['top_rank'] ?? 9999)) <= 100;
+            $stLogo = deal_store_logo($st);
+            ?>
             <div class="col-6 col-md-4 col-lg-3">
                 <a href="<?= e(store_url((string) $st['slug'], $activeCountry)) ?>"
                    class="card section-card-hover p-3 text-decoration-none text-dark h-100 d-flex flex-column justify-content-between">
                     <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
-                        <?php if (!empty($st['logo'])): ?>
+                        <?php if ($stLogo !== ''): ?>
                             <div class="d-flex align-items-center" style="height: 44px;">
-                                <img src="<?= e(url((string) $st['logo'])) ?>"
+                                <img src="<?= e(url($stLogo)) ?>"
                                      alt="<?= e((string) $st['name']) ?> Logo"
-                                     style="max-height: 40px; width: auto;"
+                                     style="max-height: 40px; max-width: 110px; width: auto; object-fit: contain;"
                                      loading="lazy">
                             </div>
                         <?php else: ?>
@@ -164,12 +169,13 @@ require_once __DIR__ . '/includes/header.php';
 <div class="card p-3 p-md-4 mb-3">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
         <div class="d-flex align-items-center gap-3">
-            <?php if (!empty($store['logo'])): ?>
-                <img src="<?= e(url((string) $store['logo'])) ?>"
-                     alt="<?= e($storeName) ?> deals India logo"
+            <?php $singleStoreLogo = deal_store_logo($store); ?>
+            <?php if ($singleStoreLogo !== ''): ?>
+                <img src="<?= e(url($singleStoreLogo)) ?>"
+                     alt="<?= e($storeName) ?> deals logo"
                      width="120"
                      height="36"
-                     style="height: 36px; width: auto; object-fit: contain;">
+                     style="height: 36px; width: auto; max-width: 120px; object-fit: contain;">
             <?php endif; ?>
             <div>
                 <h1 class="h4 fw-bold mb-0"><?= e($storeName) ?> Deals &amp; Coupons</h1>

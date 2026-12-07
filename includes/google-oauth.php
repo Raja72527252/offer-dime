@@ -5,12 +5,12 @@
 
 function google_oauth_client_id(): string
 {
-    return trim(setting('google_client_id'));
+    return preg_replace('/\s+/', '', trim(setting('google_client_id'))) ?? '';
 }
 
 function google_oauth_client_secret(): string
 {
-    return trim(setting('google_client_secret'));
+    return preg_replace('/\s+/', '', trim(setting('google_client_secret'))) ?? '';
 }
 
 function google_oauth_is_configured(): bool
@@ -58,8 +58,11 @@ function google_oauth_exchange_code(string $code): array
         'redirect_uri'  => google_oauth_redirect_uri(),
         'grant_type'    => 'authorization_code',
     ]));
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    if (defined('CURL_IPRESOLVE_V4')) {
+        curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+    }
 
     $resp = curl_exec($ch);
     $curlErr = curl_error($ch);
@@ -76,9 +79,16 @@ function google_oauth_exchange_code(string $code): array
         return ['ok' => true, 'access_token' => (string) $decoded['access_token']];
     }
 
-    $errMsg = is_array($decoded) ? (string) ($decoded['error_description'] ?? $decoded['error'] ?? '') : '';
-    error_log('Google OAuth token error (' . $httpCode . '): ' . $errMsg);
-    return ['ok' => false, 'error' => 'Google sign-in verification failed. Please try again.'];
+    $errCode = is_array($decoded) ? (string) ($decoded['error'] ?? '') : '';
+    $errMsg = is_array($decoded) ? (string) ($decoded['error_description'] ?? $errCode) : '';
+    error_log('Google OAuth token error (' . $httpCode . ', redirect=' . google_oauth_redirect_uri() . '): ' . $errMsg);
+    if ($errCode === 'redirect_uri_mismatch') {
+        return ['ok' => false, 'error' => 'Google OAuth Redirect URI mismatch. Ensure ' . google_oauth_redirect_uri() . ' is added in Google Cloud Console.'];
+    }
+    if ($errCode === 'invalid_client') {
+        return ['ok' => false, 'error' => 'Invalid Google Client ID or Client Secret in Admin Settings.'];
+    }
+    return ['ok' => false, 'error' => 'Google sign-in verification failed. Please use Gmail OTP Login or try again.'];
 }
 
 /**
@@ -95,8 +105,11 @@ function google_oauth_fetch_userinfo(string $accessToken): array
     $ch = curl_init('https://openidconnect.googleapis.com/v1/userinfo');
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . $accessToken]);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 12);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 8);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+    if (defined('CURL_IPRESOLVE_V4')) {
+        curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+    }
 
     $resp = curl_exec($ch);
     $curlErr = curl_error($ch);

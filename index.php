@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/bootstrap.php';
 auto_expire_overdue_deals();
+stores_ensure_catalog_and_logos($pdo, false);
 geo_maybe_redirect_homepage_to_us();
 
 $siteName = setting('site_name', 'OfferDime');

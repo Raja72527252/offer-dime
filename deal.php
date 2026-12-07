@@ -223,14 +223,17 @@ $page_description = $descPlain;
 $canonical_url = deal_url((string) $deal['slug'], $dealCountry);
 $og_url = $canonical_url;
 $og_type = 'product';
-$og_image = (!empty($deal['image']) && deal_image_exists((string) $deal['image'])) ? url((string) $deal['image']) : '';
+$dealStoreLogo = deal_store_logo($deal);
+$og_image = (!empty($deal['image']) && deal_image_exists((string) $deal['image']))
+    ? url((string) $deal['image'])
+    : ($dealStoreLogo !== '' ? url($dealStoreLogo) : '');
 $noindex = !$isPublic;
 $robots_meta = $isPublic ? 'index, follow, max-image-preview:large' : 'noindex, nofollow';
 
 $action = deal_action_link($deal);
 $coupon = trim((string) ($deal['coupon_code'] ?? ''));
 $authorInitial = strtoupper(mb_substr((string) $deal['user_name'], 0, 1, 'UTF-8') ?: 'M');
-$dealImages = get_deal_images($dealId, $deal['image'] ?? null);
+$dealImages = get_deal_images($dealId, $deal['image'] ?? null, $dealStoreLogo);
 $hasMultiGallery = count($dealImages) > 1;
 
 // Expiry banner text
@@ -482,8 +485,11 @@ require_once __DIR__ . '/includes/header.php';
                                 <?php if (!empty($deal['store_name'])): ?>
                                     <span class="text-muted-custom">&middot;</span>
                                     <a href="<?= e(store_url((string) $deal['store_slug'], $dealCountry)) ?>"
-                                       class="small fw-semibold text-decoration-none" style="color: var(--primary-dark);">
-                                        <?= e((string) $deal['store_name']) ?>
+                                       class="small fw-semibold text-decoration-none d-inline-flex align-items-center gap-1" style="color: var(--primary-dark);">
+                                        <?php if ($dealStoreLogo !== ''): ?>
+                                            <img src="<?= e(url($dealStoreLogo)) ?>" alt="" width="18" height="18" class="rounded-1 object-fit-contain" loading="lazy">
+                                        <?php endif; ?>
+                                        <span><?= e((string) $deal['store_name']) ?></span>
                                     </a>
                                 <?php endif; ?>
                             </div>

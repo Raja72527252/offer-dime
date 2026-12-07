@@ -44,10 +44,11 @@ function geo_is_search_or_ai_bot(?string $userAgent = null): bool
     }
 
     foreach ([
-        'googlebot', 'google-inspectiontool', 'adsbot-google', 'mediapartners-google',
-        'bingbot', 'msnbot', 'slurp', 'duckduckbot', 'baiduspider', 'yandexbot',
-        'applebot', 'oai-searchbot', 'chatgpt-user', 'gptbot', 'perplexitybot',
-        'claudebot', 'anthropic-ai', 'facebookexternalhit', 'twitterbot',
+        'googlebot', 'googleother', 'google-inspectiontool', 'adsbot-google', 'mediapartners-google',
+        'bingbot', 'bingpreview', 'msnbot', 'slurp', 'duckduckbot', 'duckduckgo', 'baiduspider',
+        'yandexbot', 'applebot', 'oai-searchbot', 'chatgpt-user', 'gptbot', 'perplexitybot',
+        'claudebot', 'anthropic-ai', 'bytespider', 'petalbot', 'amazonbot',
+        'meta-externalagent', 'facebookexternalhit', 'twitterbot',
         'telegrambot', 'whatsapp', 'linkedinbot', 'pinterest', 'ahrefsbot',
         'semrushbot', 'screaming frog', 'uptimerobot',
     ] as $sig) {
@@ -105,35 +106,59 @@ function geo_persist_country_cookie(string $country): void
 }
 
 /**
- * Detect visitor country using Cloudflare header first, then session-cached ip-api.com lookup.
+ * Resolve real public client IP behind Hostinger / Cloudflare proxies.
+ */
+function geo_client_ip(): string
+{
+    foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_TRUE_CLIENT_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'] as $key) {
+        $raw = trim((string) ($_SERVER[$key] ?? ''));
+        if ($raw === '') {
+            continue;
+        }
+        $candidates = ($key === 'HTTP_X_FORWARDED_FOR') ? explode(',', $raw) : [$raw];
+        foreach ($candidates as $cand) {
+            $ip = trim($cand);
+            if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
+                return $ip;
+            }
+        }
+    }
+    return trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+}
+
+/**
+ * Detect visitor market: 'IN' strictly for India IPs, 'US' (USA Deals tab) for all countries outside India.
  */
 function geo_detect_ip_country(): string
 {
-    // 1. Cloudflare header (zero latency)
-    if (!empty($_SERVER['HTTP_CF_IPCOUNTRY'])) {
-        $cf = strtoupper(trim((string) $_SERVER['HTTP_CF_IPCOUNTRY']));
-        if ($cf !== '' && $cf !== 'XX' && $cf !== 'T1') {
-            return $cf === 'US' ? 'US' : 'IN';
-        }
-    }
-
-    // 2. Hostinger / CDN fallback headers if present
-    foreach (['HTTP_X_COUNTRY_CODE', 'GEOIP_COUNTRY_CODE'] as $hdr) {
+    // 1. Cloudflare / CDN / GeoIP country headers (zero latency)
+    foreach ([
+        'HTTP_CF_IPCOUNTRY',
+        'HTTP_X_COUNTRY_CODE',
+        'GEOIP_COUNTRY_CODE',
+        'HTTP_GEOIP_COUNTRY_CODE',
+        'HTTP_X_VERCEL_IP_COUNTRY',
+        'HTTP_X_APPENGINE_COUNTRY',
+    ] as $hdr) {
         if (!empty($_SERVER[$hdr])) {
             $hc = strtoupper(trim((string) $_SERVER[$hdr]));
-            if (strlen($hc) === 2) {
-                return $hc === 'US' ? 'US' : 'IN';
+            if (preg_match('/^[A-Z]{2}$/', $hc) === 1 && !in_array($hc, ['XX', 'T1'], true)) {
+                return $hc === 'IN' ? 'IN' : 'US';
             }
         }
     }
 
-    // 3. Session cache avoids repeating external IP lookups on subsequent clicks
-    if (!empty($_SESSION['geo_detected_country']) && in_array($_SESSION['geo_detected_country'], ['IN', 'US'], true)) {
-        return $_SESSION['geo_detected_country'];
+    // 2. Session cache keyed to current client IP
+    $ip = geo_client_ip();
+    if (
+        !empty($_SESSION['geo_detected_country'])
+        && in_array($_SESSION['geo_detected_country'], ['IN', 'US'], true)
+        && ($_SESSION['geo_detected_ip'] ?? '') === $ip
+    ) {
+        return (string) $_SESSION['geo_detected_country'];
     }
 
-    // 4. Fallback IP geolocation (public IPs only, strict 1.5s timeout)
-    $ip = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    // 3. Fallback IP geolocation for public IPs (strict 1.5s timeout)
     if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
         $ctx = stream_context_create([
             'http' => [
@@ -142,18 +167,32 @@ function geo_detect_ip_country(): string
                 'header'  => "User-Agent: OfferDimeGeo/1.0\r\n",
             ],
         ]);
-        $raw = @file_get_contents('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=countryCode', false, $ctx);
+
+        $raw = @file_get_contents('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,countryCode', false, $ctx);
         if (is_string($raw) && $raw !== '') {
             $data = json_decode($raw, true);
-            if (!empty($data['countryCode'])) {
-                $detected = strtoupper((string) $data['countryCode']) === 'US' ? 'US' : 'IN';
+            $cc = strtoupper(trim((string) ($data['countryCode'] ?? '')));
+            if (preg_match('/^[A-Z]{2}$/', $cc) === 1) {
+                $detected = $cc === 'IN' ? 'IN' : 'US';
                 $_SESSION['geo_detected_country'] = $detected;
+                $_SESSION['geo_detected_ip'] = $ip;
+                return $detected;
+            }
+        }
+
+        $raw2 = @file_get_contents('https://ipwho.is/' . rawurlencode($ip) . '?fields=success,country_code', false, $ctx);
+        if (is_string($raw2) && $raw2 !== '') {
+            $data2 = json_decode($raw2, true);
+            $cc2 = strtoupper(trim((string) ($data2['country_code'] ?? '')));
+            if (!empty($data2['success']) && preg_match('/^[A-Z]{2}$/', $cc2) === 1) {
+                $detected = $cc2 === 'IN' ? 'IN' : 'US';
+                $_SESSION['geo_detected_country'] = $detected;
+                $_SESSION['geo_detected_ip'] = $ip;
                 return $detected;
             }
         }
     }
 
-    $_SESSION['geo_detected_country'] = 'IN';
     return 'IN';
 }
 
@@ -212,42 +251,88 @@ function get_user_country(): string
 }
 
 /**
- * Auto-redirect real human US visitors hitting root "/" to "/us/" unless manually overridden to India,
- * leaving Googlebot, Bingbot, and AI search crawlers untouched so both regions index cleanly.
+ * Auto-route human visitors based on Geo-Location:
+ * - Any visitor outside India (country != IN) landing on India browse pages redirects cleanly to /us/...
+ * - Any visitor inside India landing on /us/ without manual US preference redirects cleanly to /...
+ * Search/AI bots & OAuth/auth parameters are never redirected so both markets index and authenticate cleanly.
  */
 function geo_maybe_redirect_homepage_to_us(): void
 {
-    if (PHP_SAPI === 'cli' || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+    if (PHP_SAPI === 'cli' || strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') {
         return;
     }
     if (setting('us_auto_redirect', '1') !== '1') {
         return;
     }
-    if (geo_is_us_route() || isset($_GET['country'])) {
-        return;
-    }
-    if (geo_is_search_or_ai_bot()) {
+    if (isset($_GET['country']) || geo_is_search_or_ai_bot()) {
         return;
     }
 
-    // Do not hijack tab/filter/auth URLs
-    foreach (['tab', 'category', 'store', 'auth', 'page', 'next'] as $qKey) {
+    // Never hijack auth/login flows or Google OAuth callbacks
+    foreach (['auth', 'next', 'code', 'state'] as $qKey) {
         if (isset($_GET[$qKey]) && (string) $_GET[$qKey] !== '') {
             return;
         }
     }
 
-    // Respect explicit manual override cookie/session to India
-    $manualPref = strtoupper(trim((string) ($_COOKIE['od_country'] ?? ($_SESSION['user_country'] ?? ''))));
-    if ($manualPref === 'IN') {
-        return;
+    $reqUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $reqPath = (string) (parse_url($reqUri, PHP_URL_PATH) ?? '/');
+    $base = function_exists('base_path') ? base_path() : '';
+    if ($base !== '' && str_starts_with($reqPath, $base)) {
+        $reqPath = substr($reqPath, strlen($base)) ?: '/';
     }
 
-    $detected = ($manualPref === 'US') ? 'US' : geo_detect_ip_country();
-    if ($detected === 'US') {
+    $manualPref = strtoupper(trim((string) ($_COOKIE['od_country'] ?? ($_SESSION['user_country'] ?? ''))));
+    $isUsPath = geo_is_us_route();
+    $detected = in_array($manualPref, ['IN', 'US'], true) ? $manualPref : geo_detect_ip_country();
+
+    // Preserve safe query params (dropping internal geo/rewrite params)
+    $rawQuery = (string) (parse_url($reqUri, PHP_URL_QUERY) ?? '');
+    $qParams = [];
+    if ($rawQuery !== '') {
+        parse_str($rawQuery, $qParams);
+        unset($qParams['geo'], $qParams['country']);
+    }
+    $qs = !empty($qParams) ? ('?' . http_build_query($qParams)) : '';
+
+    // 1. Visitor outside India (or manually set to US) opening India browse URL -> redirect to /us/...
+    if ($detected === 'US' && !$isUsPath && $manualPref !== 'IN') {
+        $rel = ltrim($reqPath, '/');
+        if ($rel === 'index.php') {
+            $rel = '';
+        } elseif ($rel === 'category.php') {
+            $rel = !empty($_GET['slug']) ? ('category/' . rawurlencode((string) $_GET['slug'])) : 'category';
+            unset($qParams['slug']);
+            $qs = !empty($qParams) ? ('?' . http_build_query($qParams)) : '';
+        } elseif ($rel === 'store.php') {
+            if (!empty($_GET['slug'])) {
+                return;
+            }
+            $rel = 'store';
+        } elseif ($rel === 'search.php') {
+            $rel = 'search';
+        } elseif (preg_match('#^store/.+#i', $rel) === 1) {
+            // Specific India store page remains viewable without forcing 0-result US redirect
+            return;
+        }
+
         if (!headers_sent()) {
             header('Vary: CF-IPCountry, Cookie');
-            header('Location: ' . url('us/'), true, 302);
+            header('Location: ' . url($rel === '' ? 'us/' : ('us/' . $rel)) . $qs, true, 302);
+        }
+        exit;
+    }
+
+    // 2. Visitor inside India without manual US toggle opening /us/ -> keep on India region
+    if ($detected === 'IN' && $isUsPath && $manualPref !== 'US') {
+        $reqHostOnly = strtolower((string) preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+        if (function_exists('is_local_or_ip_host') && is_local_or_ip_host($reqHostOnly)) {
+            return;
+        }
+        $inRel = ltrim((string) preg_replace('#^/us/?#i', '', $reqPath), '/');
+        if (!headers_sent()) {
+            header('Vary: CF-IPCountry, Cookie');
+            header('Location: ' . url($inRel) . $qs, true, 302);
         }
         exit;
     }

@@ -26,6 +26,224 @@ $isLocalEnv = defined('APP_ENV') && APP_ENV === 'local';
 $loginIpLimit = $isLocalEnv ? 40 : 12;
 $regIpLimit   = $isLocalEnv ? 30 : 5;
 
+/**
+ * Ensure email_otps.purpose enum supports 'login' alongside 'register' and 'forgot_password'.
+ */
+function auth_ensure_email_otps_login_purpose(PDO $pdo): void
+{
+    static $ensured = false;
+    if ($ensured) {
+        return;
+    }
+    $ensured = true;
+    try {
+        $col = $pdo->query("SHOW COLUMNS FROM email_otps LIKE 'purpose'")->fetch(PDO::FETCH_ASSOC);
+        $colType = strtolower((string) ($col['Type'] ?? ''));
+        if ($colType !== '' && str_contains($colType, 'enum(') && !str_contains($colType, "'login'")) {
+            $pdo->exec("ALTER TABLE email_otps MODIFY COLUMN purpose ENUM('register','forgot_password','login') NOT NULL");
+        }
+    } catch (Throwable $e) {
+        error_log('email_otps purpose schema upgrade note: ' . $e->getMessage());
+    }
+}
+
+if ($action === 'login_send_otp') {
+    $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')), 'UTF-8');
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email, 'UTF-8') > 190) {
+        echo json_encode(['success' => false, 'message' => 'Please enter a valid Gmail / email address.']);
+        exit;
+    }
+
+    if (is_action_rate_limited('otp_send', 0, $isLocalEnv ? 25 : 8, 3600)) {
+        echo json_encode(['success' => false, 'message' => 'Too many OTP requests. Please wait a while before trying again.']);
+        exit;
+    }
+
+    $uStmt = $pdo->prepare('SELECT id, status FROM users WHERE email = ? LIMIT 1');
+    $uStmt->execute([$email]);
+    $existingUser = $uStmt->fetch();
+    if ($existingUser && ($existingUser['status'] ?? '') === 'banned') {
+        echo json_encode(['success' => false, 'message' => 'Your account has been suspended.']);
+        exit;
+    }
+
+    auth_ensure_email_otps_login_purpose($pdo);
+
+    $coolStmt = $pdo->prepare(
+        "SELECT id FROM email_otps
+         WHERE email = ? AND purpose = 'login' AND used_at IS NULL
+           AND created_at >= DATE_SUB(NOW(), INTERVAL 45 SECOND)
+         LIMIT 1"
+    );
+    $coolStmt->execute([$email]);
+    if ($coolStmt->fetch()) {
+        echo json_encode(['success' => false, 'message' => 'Please wait 45 seconds before requesting another OTP.']);
+        exit;
+    }
+
+    $pdo->prepare(
+        "UPDATE email_otps SET used_at = NOW()
+         WHERE email = ? AND purpose = 'login' AND used_at IS NULL"
+    )->execute([$email]);
+
+    $otp = (string) random_int(100000, 999999);
+    $pdo->prepare(
+        "INSERT INTO email_otps (email, purpose, otp_hash, expires_at)
+         VALUES (?, 'login', ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))"
+    )->execute([$email, password_hash($otp, PASSWORD_DEFAULT)]);
+    record_action_rate_hit('otp_send', 3600);
+
+    if (smtp_is_configured()) {
+        $mailRes = send_otp_email($email, $otp, 'login');
+        if (empty($mailRes['ok'])) {
+            echo json_encode(['success' => false, 'message' => 'Could not send OTP email: ' . ($mailRes['error'] ?? 'SMTP error')]);
+            exit;
+        }
+        echo json_encode([
+            'success' => true,
+            'message' => 'A 6-digit login OTP has been sent to ' . $email . '. Please check your Inbox / Spam folder.',
+        ]);
+        exit;
+    }
+
+    error_log("[OfferDime Local OTP] Login OTP for {$email}: {$otp}");
+    if ($isLocalEnv) {
+        echo json_encode([
+            'success' => true,
+            'message' => 'Gmail SMTP is not configured in local DB. Local test Login OTP: ' . $otp,
+            'dev_otp' => $otp,
+        ]);
+        exit;
+    }
+
+    echo json_encode(['success' => false, 'message' => 'Gmail SMTP is not configured in Admin Settings yet.']);
+    exit;
+}
+
+if ($action === 'login_verify_otp') {
+    if (is_action_rate_limited('login_fail', 0, $loginIpLimit, 900)) {
+        echo json_encode(['success' => false, 'message' => 'Too many login attempts from your network. Please wait 15 minutes.']);
+        exit;
+    }
+
+    $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')), 'UTF-8');
+    $otp   = preg_replace('/\s+/', '', trim((string) ($_POST['otp'] ?? '')));
+
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        echo json_encode(['success' => false, 'message' => 'Please enter your email address.']);
+        exit;
+    }
+    if (!preg_match('/^\d{6}$/', $otp)) {
+        echo json_encode(['success' => false, 'message' => 'Please enter the valid 6-digit OTP sent to your Gmail.']);
+        exit;
+    }
+
+    auth_ensure_email_otps_login_purpose($pdo);
+
+    $otpStmt = $pdo->prepare(
+        "SELECT id, otp_hash, attempts, expires_at
+         FROM email_otps
+         WHERE email = ? AND purpose = 'login' AND used_at IS NULL
+         ORDER BY id DESC
+         LIMIT 1"
+    );
+    $otpStmt->execute([$email]);
+    $otpRow = $otpStmt->fetch();
+
+    if (!$otpRow) {
+        echo json_encode(['success' => false, 'message' => 'No active login OTP found. Please request a new OTP.']);
+        exit;
+    }
+    if (strtotime((string) $otpRow['expires_at']) < time()) {
+        $pdo->prepare('UPDATE email_otps SET used_at = NOW() WHERE id = ?')->execute([(int) $otpRow['id']]);
+        echo json_encode(['success' => false, 'message' => 'This OTP has expired. Please request a new OTP.']);
+        exit;
+    }
+    if ((int) $otpRow['attempts'] >= 5) {
+        $pdo->prepare('UPDATE email_otps SET used_at = NOW() WHERE id = ?')->execute([(int) $otpRow['id']]);
+        echo json_encode(['success' => false, 'message' => 'Too many incorrect OTP attempts. Please request a new OTP.']);
+        exit;
+    }
+
+    if (!password_verify($otp, (string) $otpRow['otp_hash'])) {
+        record_action_rate_hit('login_fail', 900);
+        $newAttempts = (int) $otpRow['attempts'] + 1;
+        $pdo->prepare('UPDATE email_otps SET attempts = ? WHERE id = ?')->execute([$newAttempts, (int) $otpRow['id']]);
+        $remaining = max(0, 5 - $newAttempts);
+        echo json_encode([
+            'success' => false,
+            'message' => $remaining > 0
+                ? "Incorrect OTP. {$remaining} attempt(s) remaining."
+                : 'Incorrect OTP. Maximum attempts reached; please request a new OTP.',
+        ]);
+        exit;
+    }
+
+    $uStmt = $pdo->prepare('SELECT id, name, status FROM users WHERE email = ? LIMIT 1');
+    $uStmt->execute([$email]);
+    $user = $uStmt->fetch();
+
+    if ($user) {
+        if ($user['status'] === 'banned') {
+            echo json_encode(['success' => false, 'message' => 'Your account has been suspended.']);
+            exit;
+        }
+        $pdo->prepare('UPDATE email_otps SET used_at = NOW() WHERE id = ?')->execute([(int) $otpRow['id']]);
+        $pdo->prepare(
+            'UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = NOW() WHERE id = ?'
+        )->execute([(int) $user['id']]);
+
+        login_user((int) $user['id']);
+        flash_set('success', 'Welcome back, ' . (string) $user['name'] . '!');
+        echo json_encode([
+            'success'     => true,
+            'message'     => 'Welcome back!',
+            'redirect_to' => $redirectTo,
+            'csrf_token'  => csrf_token(),
+        ]);
+        exit;
+    }
+
+    // First-time passwordless Gmail OTP login: auto-create verified website user cleanly
+    $localPart = trim((string) (strstr($email, '@', true) ?: 'OfferDime Member'));
+    $derivedName = trim(preg_replace('/[._\-+]+/', ' ', $localPart) ?? $localPart);
+    $derivedName = ucwords(mb_substr($derivedName, 0, 80, 'UTF-8'));
+    if (mb_strlen($derivedName, 'UTF-8') < 2) {
+        $derivedName = 'OfferDime User';
+    }
+
+    try {
+        $randomPasswordHash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+        $pdo->prepare(
+            "INSERT INTO users (name, email, password_hash, role, status, last_login_at)
+             VALUES (?, ?, ?, 'user', 'active', NOW())"
+        )->execute([$derivedName, $email, $randomPasswordHash]);
+
+        $newUserId = (int) $pdo->lastInsertId();
+        $pdo->prepare('UPDATE email_otps SET used_at = NOW() WHERE id = ?')->execute([(int) $otpRow['id']]);
+        award_points(
+            $newUserId,
+            50,
+            'Welcome bonus for creating a new account',
+            'signup_bonus',
+            $newUserId,
+            true
+        );
+        login_user($newUserId);
+        flash_set('success', 'Welcome to OfferDime! Your account is verified and you received 50 bonus Dimes.');
+        echo json_encode([
+            'success'     => true,
+            'message'     => 'Verified! You received +50 welcome points.',
+            'redirect_to' => $redirectTo,
+            'csrf_token'  => csrf_token(),
+        ]);
+    } catch (PDOException $e) {
+        error_log('Gmail OTP login registration failed: ' . $e->getMessage());
+        echo json_encode(['success' => false, 'message' => 'Could not complete Gmail OTP sign-in. Please try again.']);
+    }
+    exit;
+}
+
 if ($action === 'login') {
     if (is_action_rate_limited('login_fail', 0, $loginIpLimit, 900)) {
         echo json_encode(['success' => false, 'message' => 'Too many failed login attempts from your network. Please wait 15 minutes.']);

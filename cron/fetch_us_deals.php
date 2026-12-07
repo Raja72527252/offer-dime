@@ -27,6 +27,7 @@ require_once dirname(__DIR__) . '/includes/cuelinks.php';
 require_once dirname(__DIR__) . '/includes/us-deals.php';
 
 $force = in_array('--force', $argv ?? [], true);
+stores_ensure_catalog_and_logos($pdo, true);
 $res = us_deals_run_rotation_sync($pdo, $force);
 
 if (!empty($res['skipped'])) {

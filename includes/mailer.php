@@ -193,13 +193,16 @@ function send_otp_email(string $toEmail, string $otp, string $purpose = 'forgot_
     $siteName = setting('site_name', 'OfferDime');
     $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-    $heading = $purpose === 'register'
-        ? 'Verify your email on ' . $siteName
-        : 'Password Reset OTP for ' . $siteName;
-
-    $subject = $purpose === 'register'
-        ? '[' . $siteName . '] Verification OTP: ' . $otp
-        : '[' . $siteName . '] Password Reset OTP: ' . $otp;
+    if ($purpose === 'register') {
+        $heading = 'Verify your email on ' . $siteName;
+        $subject = '[' . $siteName . '] Verification OTP: ' . $otp;
+    } elseif ($purpose === 'login') {
+        $heading = 'Your Sign-In OTP for ' . $siteName;
+        $subject = '[' . $siteName . '] Login OTP: ' . $otp;
+    } else {
+        $heading = 'Password Reset OTP for ' . $siteName;
+        $subject = '[' . $siteName . '] Password Reset OTP: ' . $otp;
+    }
 
     $html = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;border-radius:12px;background:#FFFFFF;">'
         . '<div style="font-size:20px;font-weight:800;color:#0C2947;margin-bottom:8px;">' . $esc($heading) . '</div>'

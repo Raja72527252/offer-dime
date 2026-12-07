@@ -125,9 +125,19 @@ if (preg_match('#^/deal/([a-zA-Z0-9_-]+)/?$#', $uriPath, $m)) {
     return true;
 }
 
+if ($uriPath === '/category' || $uriPath === '/category/') {
+    require __DIR__ . '/category.php';
+    return true;
+}
+
 if (preg_match('#^/category/([a-zA-Z0-9_-]+)/?$#', $uriPath, $m)) {
     $_GET['slug'] = $m[1];
     require __DIR__ . '/category.php';
+    return true;
+}
+
+if ($uriPath === '/store' || $uriPath === '/store/') {
+    require __DIR__ . '/store.php';
     return true;
 }
 
