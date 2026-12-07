@@ -21,7 +21,16 @@
         });
     };
 
+    let isPolling = false;
+    let lastPollAt = 0;
+
     const pollStats = function () {
+        if (document.hidden || isPolling) {
+            return;
+        }
+        isPolling = true;
+        lastPollAt = Date.now();
+
         const dealIdSet = new Set();
         document.querySelectorAll('[data-deal-clicks]').forEach(function (el) {
             const id = parseInt(el.getAttribute('data-deal-clicks') || '0', 10);
@@ -49,10 +58,19 @@
                     });
                 }
             })
-            .catch(function () {});
+            .catch(function () {})
+            .finally(function () {
+                isPolling = false;
+            });
     };
 
-    setInterval(pollStats, 3000);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && (Date.now() - lastPollAt) >= 15000) {
+            pollStats();
+        }
+    });
+
+    setInterval(pollStats, 15000);
 })();
 </script>
 </body>

@@ -1369,6 +1369,27 @@ function save_downloaded_deal_image_bytes(string $rawBytes): ?string
 }
 
 /**
+ * Verify that a deal image URL is either a remote HTTP(S) URL or an existing local file under uploads/ or assets/.
+ */
+function deal_image_exists(?string $imagePath): bool
+{
+    $raw = trim((string) $imagePath);
+    if ($raw === '') {
+        return false;
+    }
+    if (preg_match('#^https?://#i', $raw) === 1) {
+        return true;
+    }
+    $pathOnly = strtok($raw, '?#');
+    $rel = ltrim(str_replace('\\', '/', (string) $pathOnly), '/');
+    if (str_starts_with($rel, 'uploads/') || str_starts_with($rel, 'assets/')) {
+        $abs = dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $rel);
+        return is_file($abs);
+    }
+    return true;
+}
+
+/**
  * Fetch ordered gallery images for a deal, falling back to deals.image if deal_images is empty.
  *
  * @return array<int, array{id: int, image_path: string, sort_order: int}>
@@ -1392,8 +1413,23 @@ function get_deal_images(int $dealId, ?string $fallbackImage = null): array
         }
     }
 
+    $validRows = [];
+    foreach ($rows as $r) {
+        $imgPath = (string) ($r['image_path'] ?? '');
+        if (deal_image_exists($imgPath)) {
+            $validRows[] = [
+                'id'         => (int) $r['id'],
+                'image_path' => $imgPath,
+                'sort_order' => (int) $r['sort_order'],
+            ];
+        }
+    }
+    if (!empty($validRows)) {
+        return $validRows;
+    }
+
     $cleanFallback = trim((string) $fallbackImage);
-    if (empty($rows) && $cleanFallback !== '') {
+    if ($cleanFallback !== '' && deal_image_exists($cleanFallback)) {
         return [[
             'id'         => 0,
             'image_path' => $cleanFallback,
@@ -1401,11 +1437,7 @@ function get_deal_images(int $dealId, ?string $fallbackImage = null): array
         ]];
     }
 
-    return array_map(static fn (array $r): array => [
-        'id'         => (int) $r['id'],
-        'image_path' => (string) $r['image_path'],
-        'sort_order' => (int) $r['sort_order'],
-    ], $rows);
+    return [];
 }
 
 /**
@@ -1642,7 +1674,7 @@ function deal_card(array $deal, int $userVote = 0, bool $isBookmarked = false, b
         <div class="deal-card-grid">
             <!-- Thumbnail (122x122 desktop / 78x78 mobile) -->
             <a href="<?= e($detailHref) ?>" class="deal-thumb-wrap flex-shrink-0 text-decoration-none">
-                <?php if (!empty($deal['image'])): ?>
+                <?php if (!empty($deal['image']) && deal_image_exists((string) $deal['image'])): ?>
                     <img src="<?= e(url((string) $deal['image'])) ?>"
                          alt="<?= e($imgAlt) ?>"
                          width="122"

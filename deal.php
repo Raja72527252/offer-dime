@@ -223,7 +223,7 @@ $page_description = $descPlain;
 $canonical_url = deal_url((string) $deal['slug'], $dealCountry);
 $og_url = $canonical_url;
 $og_type = 'product';
-$og_image = !empty($deal['image']) ? url((string) $deal['image']) : '';
+$og_image = (!empty($deal['image']) && deal_image_exists((string) $deal['image'])) ? url((string) $deal['image']) : '';
 $noindex = !$isPublic;
 $robots_meta = $isPublic ? 'index, follow, max-image-preview:large' : 'noindex, nofollow';
 

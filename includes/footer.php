@@ -534,7 +534,24 @@ if ($cuePubIdFooter !== '' && ctype_digit($cuePubIdFooter) && setting('cuelinks_
 </script>
 <?php endif; ?>
 <?php
-if (isset($pdo) && $pdo instanceof PDO) {
+// Release PHP session lock immediately after HTML output so background tasks never block concurrent requests
+if (session_status() === PHP_SESSION_ACTIVE) {
+    @session_write_close();
+}
+
+$reqMethodFooter = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+$uaFooter = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+$isBotFooter = ($uaFooter === '' || preg_match('/bot|crawl|spider|slurp|meta-externalagent|facebookexternalhit|googleother|bingbot|yandex|gptbot|claudebot|curl|wget/i', $uaFooter) === 1);
+$canScheduleBgRotation = (
+    $reqMethodFooter === 'GET'
+    && http_response_code() < 400
+    && !defined('SKIP_BG_ROTATION')
+    && !$isBotFooter
+    && isset($pdo)
+    && $pdo instanceof PDO
+);
+
+if ($canScheduleBgRotation) {
     if (function_exists('cuelinks_maybe_schedule_background_rotation')) {
         cuelinks_maybe_schedule_background_rotation($pdo);
     }

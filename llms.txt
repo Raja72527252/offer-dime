@@ -1,0 +1,28 @@
+# OfferDime — Curated Online Deals, Promo Codes & Price Drops
+
+> OfferDime (https://www.offerdime.com/) is a community and curated deals aggregator featuring verified discounts, promo codes, price drops, and store offers across India (INR) and the United States (USD).
+
+## Regional Storefronts
+- [OfferDime India (INR Deals)](https://www.offerdime.com/): Hot deals, verified coupons, bank offers, and price drops from Amazon India, Flipkart, Myntra, Ajio, Nykaa, Vijay Sales, and 100+ Indian stores.
+- [OfferDime USA (USD Deals)](https://www.offerdime.com/us/): Curated US deals, promo codes, and markdowns across Amazon US, Walmart, Target, Best Buy, Costco, Newegg, and 100+ US retailers.
+
+## Discovery & Navigation
+- [All Deals & Trending (India)](https://www.offerdime.com/?tab=hot)
+- [All Deals & Trending (US)](https://www.offerdime.com/us/?tab=hot)
+- [India Stores Directory](https://www.offerdime.com/store/)
+- [US Stores Directory](https://www.offerdime.com/us/store/)
+- [India Categories](https://www.offerdime.com/category/)
+- [US Categories](https://www.offerdime.com/us/category/)
+- [Search Deals](https://www.offerdime.com/search)
+
+## XML Sitemaps
+- [Sitemap Index](https://www.offerdime.com/sitemap.xml)
+- [India Deals Sitemap](https://www.offerdime.com/sitemap-deals.xml)
+- [US Sitemap](https://www.offerdime.com/sitemap-us.xml)
+- [Stores Sitemap](https://www.offerdime.com/sitemap-stores.xml)
+- [Categories Sitemap](https://www.offerdime.com/sitemap-categories.xml)
+
+## Policies
+- [Affiliate Disclosure](https://www.offerdime.com/affiliate-disclosure.php)
+- [Privacy Policy](https://www.offerdime.com/privacy.php)
+- [Terms of Service](https://www.offerdime.com/terms.php)

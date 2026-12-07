@@ -3,6 +3,11 @@ Options -Indexes
 ErrorDocument 404 /404.php
 ErrorDocument 500 /500.php
 
+# Do not invoke heavy PHP 404 page (or DB/session) for missing static assets
+<FilesMatch "\.(?:jpe?g|png|gif|webp|avif|svg|ico|css|js|map|woff2?|ttf|eot)$">
+    ErrorDocument 404 "404 Not Found"
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
 

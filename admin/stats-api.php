@@ -5,10 +5,15 @@ require_admin('dashboard');
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
+// Release PHP session file lock before DB reads so polling never blocks other admin requests
+if (session_status() === PHP_SESSION_ACTIVE) {
+    @session_write_close();
+}
+
 $totalClicks = (int) $pdo->query('SELECT COALESCE(SUM(clicks), 0) FROM deals')->fetchColumn();
-$todayClicks = (int) $pdo->query('SELECT COUNT(*) FROM clicks WHERE DATE(created_at) = CURDATE()')->fetchColumn();
+$todayClicks = (int) $pdo->query('SELECT COUNT(*) FROM clicks WHERE created_at >= CURDATE() AND created_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)')->fetchColumn();
 $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM deals WHERE status = 'pending'")->fetchColumn();
-$approvedToday = (int) $pdo->query("SELECT COUNT(*) FROM deals WHERE status = 'approved' AND DATE(created_at) = CURDATE()")->fetchColumn();
+$approvedToday = (int) $pdo->query("SELECT COUNT(*) FROM deals WHERE status = 'approved' AND created_at >= CURDATE() AND created_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)")->fetchColumn();
 
 $dealsMap = [];
 $rawIds = trim((string) ($_GET['ids'] ?? ''));

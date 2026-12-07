@@ -5,14 +5,14 @@ require_admin('dashboard');
 // Dashboard summary metrics
 $pendingCount = (int) $pdo->query("SELECT COUNT(*) FROM deals WHERE status = 'pending'")->fetchColumn();
 $approvedTodayCount = (int) $pdo->query(
-    "SELECT COUNT(*) FROM deals WHERE status = 'approved' AND DATE(created_at) = CURDATE()"
+    "SELECT COUNT(*) FROM deals WHERE status = 'approved' AND created_at >= CURDATE() AND created_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)"
 )->fetchColumn();
 $todayNewDealsCount = (int) $pdo->query(
-    "SELECT COUNT(*) FROM deals WHERE DATE(created_at) = CURDATE()"
+    "SELECT COUNT(*) FROM deals WHERE created_at >= CURDATE() AND created_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)"
 )->fetchColumn();
 $totalUsersCount = (int) $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 $totalClicksCount = (int) $pdo->query("SELECT COALESCE(SUM(clicks), 0) FROM deals")->fetchColumn();
-$todayClicksCount = (int) $pdo->query("SELECT COUNT(*) FROM clicks WHERE DATE(created_at) = CURDATE()")->fetchColumn();
+$todayClicksCount = (int) $pdo->query("SELECT COUNT(*) FROM clicks WHERE created_at >= CURDATE() AND created_at < DATE_ADD(CURDATE(), INTERVAL 1 DAY)")->fetchColumn();
 
 // Latest pending deals for quick moderation
 $pendingDeals = $pdo->query(

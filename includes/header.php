@@ -68,8 +68,9 @@ $switchToUsUrl = geo_switch_target_url('US');
     <meta name="vote-url" content="<?= e(url('vote.php')) ?>">
     <meta name="bookmark-url" content="<?= e(url('bookmark.php')) ?>">
     <meta name="auth-api-url" content="<?= e(url('auth-api.php')) ?>">
+    <link rel="icon" href="<?= e(url('favicon.ico')) ?>" sizes="any">
     <link rel="icon" type="image/svg+xml" href="<?= e(url('assets/img/favicon.svg')) ?>">
-    <link rel="alternate icon" type="image/png" href="<?= e(url('assets/img/logo.png')) ?>">
+    <link rel="alternate icon" type="image/png" href="<?= e(url('favicon.png')) ?>">
 
     <?php $gscMetaTag = render_google_search_console_meta(); ?>
     <?php if ($gscMetaTag !== ''): ?>

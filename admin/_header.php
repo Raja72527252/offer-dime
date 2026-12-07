@@ -52,8 +52,9 @@ $navItems = array_values(array_filter(
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($adminTitle) ?> - Admin | <?= e($siteName) ?></title>
+    <link rel="icon" href="<?= e(url('favicon.ico')) ?>" sizes="any">
     <link rel="icon" type="image/svg+xml" href="<?= e(url('assets/img/favicon.svg')) ?>">
-    <link rel="alternate icon" type="image/png" href="<?= e(url('assets/img/logo.png')) ?>">
+    <link rel="alternate icon" type="image/png" href="<?= e(url('favicon.png')) ?>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

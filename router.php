@@ -157,6 +157,14 @@ if ($uriPath === '/admin' || $uriPath === '/admin/') {
     return true;
 }
 
-// 404 fallback
+// 404 fallback: return lightweight 404 immediately for missing static assets
+if (preg_match('/\.(?:jpe?g|png|gif|webp|avif|svg|ico|css|js|map|woff2?|ttf|eot)$/i', $uriPath) === 1) {
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: public, max-age=300');
+    echo '404 Not Found';
+    return true;
+}
+
 require __DIR__ . '/404.php';
 return true;
