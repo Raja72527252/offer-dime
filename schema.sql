@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS stores (
   affiliate_type ENUM('tag','cuelinks','none') NOT NULL DEFAULT 'cuelinks',
   affiliate_value VARCHAR(120) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_stores_country (country)
+  INDEX idx_store_country (country, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS deals (
@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS deals (
   INDEX idx_deals_status_heat (status, heat),
   INDEX idx_deals_category_status (category_id, status),
   INDEX idx_deals_store_status (store_id, status),
-  INDEX idx_deals_country_status (country, status),
+  INDEX idx_status_country (status, country, created_at),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (category_id) REFERENCES categories(id),
   FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE SET NULL

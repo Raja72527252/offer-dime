@@ -30,6 +30,8 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/schema-sync.php';
+db_ensure_latest_schema($pdo);
 require_once __DIR__ . '/geo.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/deals.php';
@@ -61,10 +63,6 @@ if (PHP_SAPI !== 'cli') {
         }
         exit;
     });
-}
-
-if (isset($pdo) && $pdo instanceof PDO && function_exists('db_ensure_production_schema')) {
-    db_ensure_production_schema($pdo);
 }
 
 if (PHP_SAPI !== 'cli') {
