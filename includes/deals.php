@@ -1734,7 +1734,7 @@ function deal_card(array $deal, int $userVote = 0, bool $isBookmarked = false, b
                     <div class="d-flex flex-wrap align-items-center gap-2 deal-meta-row text-muted-custom">
                         <span><?= e(time_ago((string) $deal['created_at'])) ?></span>
                         <?php if ($catSlug !== ''): ?>
-                            <a href="<?= e(category_url($catSlug)) ?>" class="deal-cat-badge text-decoration-none">
+                            <a href="<?= e(category_url($catSlug, $dealCountry)) ?>" class="deal-cat-badge text-decoration-none">
                                 <?= e($catName) ?>
                             </a>
                         <?php endif; ?>

@@ -1150,6 +1150,7 @@ function cuelinks_import_offer_list(
     $skippedBlocked = 0;
     $telegramPosted = 0;
     $byCategory = [];
+    $importedIds = [];
 
     if (function_exists('deal_brand_priority_tier') && count($offers) > 1) {
         usort($offers, static function (array $a, array $b): int {
@@ -1356,7 +1357,12 @@ function cuelinks_import_offer_list(
         }
 
         $imported++;
+        $importedIds[] = $dealId;
         $byCategory[$matchedCatName] = ($byCategory[$matchedCatName] ?? 0) + 1;
+    }
+
+    if (!empty($importedIds) && $status === 'approved' && function_exists('seo_indexnow_ping_deals')) {
+        seo_indexnow_ping_deals($pdo, $importedIds);
     }
 
     return [

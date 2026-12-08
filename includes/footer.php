@@ -134,6 +134,7 @@ $footerStores = array_slice(!empty($allFooterStores) ? $allFooterStores : get_st
                         <li><a href="<?= e(url('disclaimer.php')) ?>">Disclaimer</a></li>
                         <li><a href="<?= e(url('affiliate-disclosure.php')) ?>">Affiliate Disclosure</a></li>
                         <li><a href="<?= e(url('sitemap.xml')) ?>">XML Sitemap</a></li>
+                        <li><a href="<?= e(geo_region_url('feed.xml', $footerCountry)) ?>">RSS Feed</a></li>
                     </ul>
                 </nav>
             </div>

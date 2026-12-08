@@ -32,13 +32,26 @@ if ($slug === '') {
                ORDER BY top_rank ASC, deal_count DESC, s.name ASC"
     )->fetchAll();
 
+    $siteNameDir = setting('site_name', 'OfferDime');
     $pageTitle = $isUsRegion ? 'All US Stores & Top Brands' : 'All Stores & Top Brands';
+    $page_description = $isUsRegion
+        ? "Browse 100+ top US retail stores, verified coupon codes & daily price drops across Amazon US, Walmart, Target & Best Buy on {$siteNameDir}."
+        : "Browse 300+ top Indian online shopping brands, verified coupons & daily loot offers across Amazon, Flipkart, Myntra & Ajio on {$siteNameDir}.";
     $canonical_url = geo_region_url('store', $activeCountry);
     $hreflang_links = seo_hreflang_pairs('store');
+    $json_ld = [
+        seo_breadcrumb_schema([
+            ['name' => 'Home', 'url' => geo_region_url('', $activeCountry)],
+            ['name' => $isUsRegion ? 'US Stores' : 'All Stores', 'url' => $canonical_url],
+        ]),
+    ];
     require_once __DIR__ . '/includes/header.php';
     ?>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <h1 class="h4 fw-bold mb-0"><?= $isUsRegion ? 'Top US Brands &amp; All Stores' : 'Top Brands &amp; All Stores' ?></h1>
+        <div>
+            <h1 class="h4 fw-bold mb-1"><?= $isUsRegion ? 'Top US Brands &amp; All Stores' : 'Top Brands &amp; All Stores' ?></h1>
+            <p class="small text-muted-custom mb-0"><?= e($page_description) ?></p>
+        </div>
         <span class="small text-muted-custom"><?= $isUsRegion ? 'Top 100 US Brands featured first' : 'Top 100 Indian Brands featured first' ?></span>
     </div>
     <div class="row g-3">
@@ -143,8 +156,10 @@ $page_description = $isUsRegion
     ? "Explore {$totalDeals} verified {$storeName} US deals, Rollbacks, $ markdowns & promo codes on {$siteName} (" . (string) $store['domain'] . ")."
     : "Explore {$totalDeals} verified {$storeName} deals, ₹ price drops, bank card offers & promo codes on {$siteName} (" . (string) $store['domain'] . ").";
 $canonical_url = store_url($slug, $activeCountry);
-$robots_meta = ($sort !== 'hot' || $page > 1) ? 'noindex, follow' : 'index, follow, max-image-preview:large';
+$hreflang_links = [];
+$robots_meta = ($totalDeals === 0 || $sort !== 'hot' || $page > 1) ? 'noindex, follow' : 'index, follow, max-image-preview:large';
 $storeGuideText = seo_store_guide_text($store, $totalDeals, $siteName, $activeCountry);
+$storeGuideLines = seo_store_rich_guide_lines($store, $activeCountry);
 $storeFaqs = seo_store_faqs($store, $siteName, $activeCountry);
 $json_ld = [
     seo_breadcrumb_schema([
@@ -189,7 +204,12 @@ require_once __DIR__ . '/includes/header.php';
                class="btn <?= $sort === 'new' ? 'btn-primary-custom' : 'btn-outline-secondary' ?>">New</a>
         </div>
     </div>
-    <p class="small text-muted-custom mb-0"><?= e($storeGuideText) ?></p>
+    <p class="small text-muted-custom mb-2"><?= e($storeGuideText) ?></p>
+    <ul class="small text-muted-custom mb-0 ps-3">
+        <?php foreach ($storeGuideLines as $tipLine): ?>
+            <li><?= e($tipLine) ?></li>
+        <?php endforeach; ?>
+    </ul>
 </div>
 
 <?php if (empty($deals)): ?>

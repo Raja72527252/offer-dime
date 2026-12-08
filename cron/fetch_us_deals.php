@@ -22,6 +22,7 @@ require_once dirname(__DIR__) . '/includes/functions.php';
 require_once dirname(__DIR__) . '/includes/geo.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
 require_once dirname(__DIR__) . '/includes/deals.php';
+require_once dirname(__DIR__) . '/includes/seo.php';
 require_once dirname(__DIR__) . '/includes/telegram.php';
 require_once dirname(__DIR__) . '/includes/cuelinks.php';
 require_once dirname(__DIR__) . '/includes/us-deals.php';

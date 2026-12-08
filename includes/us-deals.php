@@ -868,6 +868,7 @@ function us_deals_run_rotation_sync(PDO $pdo, bool $force = false): array
     $totalImported = 0;
     $checkedSlots = 0;
     $lastTriedIdx = $curIdx;
+    $maxIdBefore = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM deals')->fetchColumn();
     $startedAt = microtime(true);
 
     try {
@@ -959,6 +960,15 @@ function us_deals_run_rotation_sync(PDO $pdo, bool $force = false): array
         $upsertSetting->execute(['us_rot_last_summary', mb_substr($summary, 0, 250, 'UTF-8')]);
         $upsertSetting->execute(['us_rot_lock_until', '0']);
         setting_reset_cache();
+
+        if ($totalImported > 0 && function_exists('seo_indexnow_ping_deals')) {
+            $newStmt = $pdo->prepare("SELECT id FROM deals WHERE id > ? AND country = 'US' AND status = 'approved' ORDER BY id ASC LIMIT 50");
+            $newStmt->execute([$maxIdBefore]);
+            $newIds = array_map('intval', $newStmt->fetchAll(PDO::FETCH_COLUMN));
+            if (!empty($newIds)) {
+                seo_indexnow_ping_deals($pdo, $newIds);
+            }
+        }
 
         return [
             'ok'                => true,

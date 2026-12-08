@@ -23,12 +23,23 @@ if ($slug === '') {
     $catListStmt->execute([$activeCountry]);
     $cats = $catListStmt->fetchAll();
 
+    $siteNameDir = setting('site_name', 'OfferDime');
     $pageTitle = $isUsRegion ? 'All US Deal Categories' : 'All Categories';
+    $page_description = $isUsRegion
+        ? "Explore all US deal categories on {$siteNameDir}: electronics, laptops, fashion, home & kitchen, beauty, and travel savings."
+        : "Explore all Indian shopping deal categories on {$siteNameDir}: mobiles, electronics, fashion, grocery, home, health, and travel coupons.";
     $canonical_url = geo_region_url('category', $activeCountry);
     $hreflang_links = seo_hreflang_pairs('category');
+    $json_ld = [
+        seo_breadcrumb_schema([
+            ['name' => 'Home', 'url' => geo_region_url('', $activeCountry)],
+            ['name' => 'Categories', 'url' => $canonical_url],
+        ]),
+    ];
     require_once __DIR__ . '/includes/header.php';
     ?>
-    <h1 class="h4 fw-bold mb-3"><?= $isUsRegion ? 'All US Deal Categories' : 'All Categories' ?></h1>
+    <h1 class="h4 fw-bold mb-1"><?= $isUsRegion ? 'All US Deal Categories' : 'All Categories' ?></h1>
+    <p class="small text-muted-custom mb-3"><?= e($page_description) ?></p>
     <div class="row g-3">
         <?php foreach ($cats as $cat): ?>
             <div class="col-6 col-md-4 col-lg-3">
@@ -107,7 +118,7 @@ $page_description = $isUsRegion
     : "Browse {$totalDeals} live {$catName} deals, ₹ price drops, bank card offers & coupons on Amazon, Flipkart, Myntra & Top Brands on {$siteName}.";
 $canonical_url = category_url($slug, $activeCountry);
 $hreflang_links = seo_hreflang_pairs('category/' . rawurlencode($slug));
-$robots_meta = ($sort !== 'hot' || $page > 1) ? 'noindex, follow' : 'index, follow, max-image-preview:large';
+$robots_meta = ($totalDeals === 0 || $sort !== 'hot' || $page > 1) ? 'noindex, follow' : 'index, follow, max-image-preview:large';
 $categoryGuideText = seo_category_guide_text($category, $totalDeals, $siteName, $activeCountry);
 $categoryFaqs = seo_category_faqs($category, $siteName, $activeCountry);
 $json_ld = [

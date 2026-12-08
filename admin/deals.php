@@ -42,6 +42,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $convertedUrl = convert_deal_affiliate_url($dealId);
             award_deal_approval_points($dealId);
             $tg = send_deal_to_telegram($dealId, 'approved');
+            if (function_exists('seo_indexnow_ping_deals')) {
+                seo_indexnow_ping_deals($pdo, [$dealId]);
+            }
             $msg = $convertedUrl ? 'Deal approved and published with affiliate URL.' : 'Deal approved.';
             if (!empty($tg['ok']) && empty($tg['skipped'])) {
                 $msg .= ' Auto-posted to Telegram.';

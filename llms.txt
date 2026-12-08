@@ -15,12 +15,14 @@
 - [US Categories](https://www.offerdime.com/us/category/)
 - [Search Deals](https://www.offerdime.com/search)
 
-## XML Sitemaps
+## XML Sitemaps & RSS Feeds
 - [Sitemap Index](https://www.offerdime.com/sitemap.xml)
 - [India Deals Sitemap](https://www.offerdime.com/sitemap-deals.xml)
 - [US Sitemap](https://www.offerdime.com/sitemap-us.xml)
 - [Stores Sitemap](https://www.offerdime.com/sitemap-stores.xml)
 - [Categories Sitemap](https://www.offerdime.com/sitemap-categories.xml)
+- [India RSS Feed](https://www.offerdime.com/feed.xml)
+- [US RSS Feed](https://www.offerdime.com/us/feed.xml)
 
 ## Policies
 - [Affiliate Disclosure](https://www.offerdime.com/affiliate-disclosure.php)

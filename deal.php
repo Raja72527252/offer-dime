@@ -249,7 +249,19 @@ if ($expired) {
     }
 }
 
-$productSchema = seo_product_schema($deal, $dealImages, $canonical_url, $dealSummaryText, $expired);
+$dealHighlights = seo_deal_highlights($deal, $workingCount, $notWorkingCount);
+$productSchema = seo_product_schema(
+    $deal,
+    $dealImages,
+    $canonical_url,
+    $dealSummaryText,
+    $expired,
+    [
+        'working_count'     => $workingCount,
+        'not_working_count' => $notWorkingCount,
+        'comment_count'     => count($allComments),
+    ]
+);
 
 $crumbItems = [
     ['name' => 'Home', 'url' => geo_region_url('', $dealCountry)],
@@ -607,9 +619,54 @@ require_once __DIR__ . '/includes/header.php';
                     <?= nl2br(e((string) $deal['description'])) ?>
                 </div>
             <?php endif; ?>
-            <p class="small text-muted-custom mb-4" style="line-height: 1.65;">
+            <p class="small text-muted-custom mb-3" style="line-height: 1.65;">
                 <?= e($dealSummaryText) ?>
             </p>
+
+            <?php if (!empty($dealHighlights['highlights']) || !empty($dealHighlights['steps'])): ?>
+                <div class="rounded-3 border bg-light-subtle p-3 mb-3">
+                    <?php if (!empty($dealHighlights['highlights'])): ?>
+                        <div class="row g-2 mb-2">
+                            <?php foreach ($dealHighlights['highlights'] as $hl): ?>
+                                <div class="col-md-4">
+                                    <div class="small text-muted-custom"><?= e($hl['label']) ?></div>
+                                    <div class="small fw-semibold"><?= e($hl['value']) ?></div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <?php if (!empty($dealHighlights['steps'])): ?>
+                        <div class="small fw-bold mb-1 mt-2">How to grab this offer</div>
+                        <ol class="small text-muted-custom mb-2 ps-3">
+                            <?php foreach ($dealHighlights['steps'] as $stepLine): ?>
+                                <li><?= e($stepLine) ?></li>
+                            <?php endforeach; ?>
+                        </ol>
+                    <?php endif; ?>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <?php if (!empty($deal['store_slug']) && !empty($deal['store_name'])): ?>
+                            <a href="<?= e(store_url((string) $deal['store_slug'], $dealCountry)) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">
+                                All <?= e((string) $deal['store_name']) ?> Deals
+                            </a>
+                        <?php endif; ?>
+                        <?php if (!empty($deal['category_slug']) && !empty($deal['category_name'])): ?>
+                            <a href="<?= e(category_url((string) $deal['category_slug'], $dealCountry)) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">
+                                <?= e((string) $deal['category_name']) ?> Offers
+                            </a>
+                        <?php endif; ?>
+                        <?php if ($dealHighlights['combo_url'] !== ''): ?>
+                            <a href="<?= e($dealHighlights['combo_url']) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">
+                                <?= e($dealHighlights['combo_label']) ?>
+                            </a>
+                        <?php endif; ?>
+                        <?php if ($dealHighlights['bracket_url'] !== ''): ?>
+                            <a href="<?= e($dealHighlights['bracket_url']) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">
+                                <?= e($dealHighlights['bracket_label']) ?>
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
 
             <div class="d-flex flex-wrap align-items-center gap-2 pt-3 border-top">
                 <span class="small text-muted-custom fw-semibold me-1">Share:</span>

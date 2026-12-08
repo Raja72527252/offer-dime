@@ -50,6 +50,20 @@ if ($uriPath === '/sitemap-us.xml') {
     require __DIR__ . '/sitemap.php';
     return true;
 }
+if ($uriPath === '/feed.xml') {
+    require __DIR__ . '/feed.php';
+    return true;
+}
+if (preg_match('#^/us/feed\.xml$#i', $uriPath)) {
+    $_GET['geo'] = 'US';
+    require __DIR__ . '/feed.php';
+    return true;
+}
+if (preg_match('#^/indexnow-([a-f0-9]{32})\.txt$#i', $uriPath, $m)) {
+    $_GET['indexnow'] = $m[1];
+    require __DIR__ . '/feed.php';
+    return true;
+}
 
 if (preg_match('#^/us/?$#i', $uriPath)) {
     $_GET['geo'] = 'US';

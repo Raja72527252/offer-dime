@@ -285,15 +285,17 @@ require_once __DIR__ . '/includes/header.php';
             <?php if ($isUsRegion): ?>
                 <a href="<?= e(url('us/deals/under-10')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Under $10</a>
                 <a href="<?= e(url('us/deals/under-25')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Under $25</a>
-                <a href="<?= e(url('us/deals/under-50')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Under $50</a>
+                <a href="<?= e(url('us/deals/amazon-lightning-deals')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Amazon Lightning</a>
+                <a href="<?= e(url('us/deals/laptop-deals-under-500')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Laptops Under $500</a>
                 <a href="<?= e(url('us/sale/black-friday-deals')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Black Friday</a>
                 <a href="<?= e(url('us/store')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">US Stores</a>
             <?php else: ?>
                 <a href="<?= e(url('deals/under-499')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Under &#8377;499</a>
                 <a href="<?= e(url('deals/under-999')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Under &#8377;999</a>
-                <a href="<?= e(url('deals/amazon-mobiles')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Amazon Mobiles</a>
-                <a href="<?= e(url('deals/flipkart-laptops')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Flipkart Laptops</a>
-                <a href="<?= e(url('store.php')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Top 100 Brands</a>
+                <a href="<?= e(url('deals/best-5g-phones-under-15000')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">5G Phones &lt; &#8377;15K</a>
+                <a href="<?= e(url('deals/laptops-under-50000')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Laptops &lt; &#8377;50K</a>
+                <a href="<?= e(url('deals/amazon-bank-offers')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Amazon Bank Offers</a>
+                <a href="<?= e(url('store')) ?>" class="badge rounded-pill sidebar-tech-pill text-decoration-none">Top 100 Brands</a>
             <?php endif; ?>
         </div>
     </div>

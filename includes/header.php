@@ -71,6 +71,8 @@ $switchToUsUrl = geo_switch_target_url('US');
     <link rel="icon" href="<?= e(url('favicon.ico')) ?>" sizes="any">
     <link rel="icon" type="image/svg+xml" href="<?= e(url('assets/img/favicon.svg')) ?>">
     <link rel="alternate icon" type="image/png" href="<?= e(url('favicon.png')) ?>">
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="<?= e(url('sitemap.xml')) ?>">
+    <link rel="alternate" type="application/rss+xml" title="<?= e($siteName) ?> (<?= $isUsRegion ? 'USA' : 'India' ?>) RSS Feed" href="<?= e(geo_region_url('feed.xml', $activeCountry)) ?>">
 
     <?php $gscMetaTag = render_google_search_console_meta(); ?>
     <?php if ($gscMetaTag !== ''): ?>

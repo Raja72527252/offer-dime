@@ -24,32 +24,13 @@ if ($hub === null) {
 
 $siteName = setting('site_name', 'OfferDime');
 $canonical_url = geo_region_url(($isSaleHub ? 'sale/' : 'deals/') . $activeSlug, $activeCountry);
+$hreflang_links = seo_hub_hreflang_pairs($pdo, $activeSlug, $isSaleHub);
 $page_title = (string) $hub['title'] . ' | ' . $siteName;
 $page_description = (string) $hub['desc'];
 
-$where = ["d.status IN ('approved', 'expired')", 'd.country = ?'];
-$params = [$activeCountry];
-
-if (!empty($hub['store_slug'])) {
-    $where[] = 's.slug = ?';
-    $params[] = (string) $hub['store_slug'];
-}
-if (!empty($hub['cat_slug'])) {
-    $where[] = 'c.slug = ?';
-    $params[] = (string) $hub['cat_slug'];
-}
-if (!empty($hub['max_price'])) {
-    $where[] = 'd.price IS NOT NULL AND d.price > 0 AND d.price <= ?';
-    $params[] = (float) $hub['max_price'];
-}
-if (!empty($hub['keyword'])) {
-    $where[] = '(d.title LIKE ? OR d.description LIKE ?)';
-    $kw = '%' . (string) $hub['keyword'] . '%';
-    $params[] = $kw;
-    $params[] = $kw;
-}
-
-$whereSql = implode(' AND ', $where);
+$qParts = seo_hub_query_parts($hub, $activeCountry);
+$whereSql = $qParts['where_sql'];
+$params = $qParts['params'];
 $brandExpr = $isUsRegion ? us_brand_tier_sql('s') : deal_brand_tier_sql('s');
 $stmt = $pdo->prepare(
     "SELECT d.*, s.name AS store_name, s.slug AS store_slug, s.affiliate_type,
@@ -66,8 +47,7 @@ $stmt = $pdo->prepare(
 $stmt->execute($params);
 $exactDeals = $stmt->fetchAll();
 $deals = $exactDeals;
-$isDynamicEmpty = (!empty($hub['is_dynamic']) && empty($exactDeals));
-$robots_meta = $isDynamicEmpty ? 'noindex, follow' : 'index, follow, max-image-preview:large';
+$robots_meta = empty($exactDeals) ? 'noindex, follow' : 'index, follow, max-image-preview:large';
 
 // Fallback to latest active regional deals if exact filter currently has < 1 deal
 if (empty($deals)) {

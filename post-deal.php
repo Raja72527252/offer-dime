@@ -250,6 +250,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if ($dealCountry === 'IN') {
                             send_deal_to_telegram($dealId, 'approved');
                         }
+                        if (function_exists('seo_indexnow_ping_deals')) {
+                            seo_indexnow_ping_deals($pdo, [$dealId]);
+                        }
                         flash_set('success', 'Deal published live immediately (Trusted Contributor)! You earned +10 points.');
                     } else {
                         if ($dealCountry === 'IN') {

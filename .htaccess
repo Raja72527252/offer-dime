@@ -49,6 +49,9 @@ ErrorDocument 500 /500.php
     RewriteRule ^sitemap-categories\.xml$ sitemap.php?type=categories [L]
     RewriteRule ^sitemap-deals\.xml$ sitemap.php?type=deals [L]
     RewriteRule ^sitemap-us\.xml$ sitemap.php?type=us [L]
+    RewriteRule ^feed\.xml$ feed.php [L]
+    RewriteRule ^us/feed\.xml$ feed.php?geo=US [L]
+    RewriteRule ^indexnow-([a-f0-9]{32})\.txt$ feed.php?indexnow=$1 [L]
 </IfModule>
 
 # Security headers

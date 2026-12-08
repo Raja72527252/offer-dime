@@ -248,6 +248,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (($deal['status'] ?? '') !== 'approved' && $dealCountry === 'IN') {
                     send_deal_to_telegram($dealId, 'approved');
                 }
+                if (function_exists('seo_indexnow_ping_deals')) {
+                    seo_indexnow_ping_deals($pdo, [$dealId]);
+                }
             }
 
             log_admin_action('edit_deal', 'deal', $dealId, 'Edited deal #' . $dealId . ' (status=' . $status . ')');
