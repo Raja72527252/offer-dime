@@ -40,17 +40,19 @@ function geo_is_search_or_ai_bot(?string $userAgent = null): bool
 {
     $ua = strtolower(trim((string) ($userAgent ?? ($_SERVER['HTTP_USER_AGENT'] ?? ''))));
     if ($ua === '') {
-        return false;
+        return true;
     }
 
     foreach ([
         'googlebot', 'googleother', 'google-inspectiontool', 'adsbot-google', 'mediapartners-google',
         'bingbot', 'bingpreview', 'msnbot', 'slurp', 'duckduckbot', 'duckduckgo', 'baiduspider',
-        'yandexbot', 'applebot', 'oai-searchbot', 'chatgpt-user', 'gptbot', 'perplexitybot',
-        'claudebot', 'anthropic-ai', 'bytespider', 'petalbot', 'amazonbot',
+        'yandexbot', 'applebot', 'oai-searchbot', 'oai-', 'chatgpt-user', 'gptbot', 'perplexitybot',
+        'claudebot', 'anthropic-ai', 'cohere-ai', 'mistral', 'ccbot', 'diffbot', 'youbot',
+        'bytespider', 'petalbot', 'amazonbot', 'isitagentready', 'lighthouse', 'pagespeed',
         'meta-externalagent', 'facebookexternalhit', 'twitterbot',
         'telegrambot', 'whatsapp', 'linkedinbot', 'pinterest', 'ahrefsbot',
         'semrushbot', 'screaming frog', 'uptimerobot',
+        'curl/', 'wget/', 'undici', 'node-fetch', 'axios/', 'got/', 'python-requests', 'httpx', 'go-http-client',
     ] as $sig) {
         if (str_contains($ua, $sig)) {
             return true;
@@ -264,7 +266,7 @@ function geo_maybe_redirect_homepage_to_us(): void
     if (setting('us_auto_redirect', '1') !== '1') {
         return;
     }
-    if (isset($_GET['country']) || geo_is_search_or_ai_bot()) {
+    if (isset($_GET['country']) || geo_is_search_or_ai_bot() || (function_exists('seo_wants_markdown') && seo_wants_markdown())) {
         return;
     }
 

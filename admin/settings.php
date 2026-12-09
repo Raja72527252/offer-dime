@@ -32,6 +32,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $siteName          = trim((string) ($_POST['site_name'] ?? ''));
+    $contactEmail      = mb_strtolower(trim((string) ($_POST['contact_email'] ?? '')), 'UTF-8');
+    $contactPhone      = trim((string) ($_POST['contact_phone'] ?? ''));
+    $businessStreet    = trim((string) ($_POST['business_street'] ?? ''));
+    $businessCity      = trim((string) ($_POST['business_city'] ?? ''));
+    $businessRegion    = trim((string) ($_POST['business_region'] ?? ''));
+    $businessPostal    = trim((string) ($_POST['business_postal_code'] ?? ''));
+    $businessCountry   = strtoupper(trim((string) ($_POST['business_country'] ?? '')));
+    if ($contactEmail !== '' && !filter_var($contactEmail, FILTER_VALIDATE_EMAIL)) {
+        $contactEmail = trim(setting('contact_email', ''));
+    }
     $amazonTag         = trim((string) ($_POST['amazon_tag'] ?? ''));
     if ($amazonTag !== '' && str_contains($amazonTag, '@')) {
         $amazonTag = trim(setting('amazon_tag'));
@@ -126,6 +136,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $pairs = [
         'site_name'                      => $siteName,
+        'contact_email'                  => $contactEmail,
+        'contact_phone'                  => $contactPhone,
+        'business_street'                => $businessStreet,
+        'business_city'                  => $businessCity,
+        'business_region'                => $businessRegion,
+        'business_postal_code'           => $businessPostal,
+        'business_country'               => $businessCountry,
         'amazon_tag'                     => $amazonTag,
         'amazon_us_tag'                  => $amazonUsTag,
         'us_auto_redirect'               => $usAutoRedirect,
@@ -561,6 +578,13 @@ foreach ($rows as $row) {
 }
 
 $siteNameVal          = $curr['site_name'] ?? 'DealSite';
+$contactEmailVal      = $curr['contact_email'] ?? '';
+$contactPhoneVal      = $curr['contact_phone'] ?? '';
+$businessStreetVal    = $curr['business_street'] ?? '';
+$businessCityVal      = $curr['business_city'] ?? '';
+$businessRegionVal    = $curr['business_region'] ?? '';
+$businessPostalVal    = $curr['business_postal_code'] ?? '';
+$businessCountryVal   = $curr['business_country'] ?? '';
 $amazonTagVal         = $curr['amazon_tag'] ?? '';
 $amazonUsTagVal       = $curr['amazon_us_tag'] ?? '';
 $usAutoRedirectVal    = ($curr['us_auto_redirect'] ?? '1') === '1';
@@ -767,6 +791,46 @@ require_once __DIR__ . '/_header.php';
                         <input type="text" id="setAmazonUsTag" name="amazon_us_tag" class="form-control"
                                value="<?= e($amazonUsTagVal) ?>" maxlength="120" placeholder="e.g. offerdimeus-20">
                         <div class="form-text small">Appended as <code>tag=</code> on amazon.com US links.</div>
+                    </div>
+                    <div class="col-12">
+                        <hr class="my-2">
+                        <h4 class="h6 fw-bold mb-1">Business Contact &amp; Agent Schema (JSON-LD / Footer)</h4>
+                        <p class="text-muted small mb-0">Populates machine-readable <code>mailto:</code>, <code>tel:</code>, and <code>Organization</code> address fields on the homepage &amp; Contact page.</p>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="setContactEmail" class="form-label small fw-semibold">Support Email</label>
+                        <input type="email" id="setContactEmail" name="contact_email" class="form-control"
+                               value="<?= e($contactEmailVal) ?>" maxlength="190" placeholder="support@offerdime.com">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="setContactPhone" class="form-label small fw-semibold">Support Telephone (with country code)</label>
+                        <input type="text" id="setContactPhone" name="contact_phone" class="form-control"
+                               value="<?= e($contactPhoneVal) ?>" maxlength="40" placeholder="+91 98XXXXXXXX">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="setBizStreet" class="form-label small fw-semibold">Street Address</label>
+                        <input type="text" id="setBizStreet" name="business_street" class="form-control"
+                               value="<?= e($businessStreetVal) ?>" maxlength="160" placeholder="Office / Building / Street">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="setBizCity" class="form-label small fw-semibold">City</label>
+                        <input type="text" id="setBizCity" name="business_city" class="form-control"
+                               value="<?= e($businessCityVal) ?>" maxlength="80" placeholder="New Delhi">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="setBizRegion" class="form-label small fw-semibold">State / Region</label>
+                        <input type="text" id="setBizRegion" name="business_region" class="form-control"
+                               value="<?= e($businessRegionVal) ?>" maxlength="60" placeholder="DL">
+                    </div>
+                    <div class="col-md-2">
+                        <label for="setBizPostal" class="form-label small fw-semibold">Postal Code</label>
+                        <input type="text" id="setBizPostal" name="business_postal_code" class="form-control"
+                               value="<?= e($businessPostalVal) ?>" maxlength="20" placeholder="110001">
+                    </div>
+                    <div class="col-md-1">
+                        <label for="setBizCountry" class="form-label small fw-semibold">Country</label>
+                        <input type="text" id="setBizCountry" name="business_country" class="form-control text-uppercase"
+                               value="<?= e($businessCountryVal) ?>" maxlength="2" placeholder="IN">
                     </div>
                     <div class="col-12">
                         <div class="alert alert-light border small mb-0">

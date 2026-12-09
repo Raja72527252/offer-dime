@@ -274,6 +274,10 @@ $crumbItems[] = ['name' => (string) $deal['title'], 'url' => $canonical_url];
 
 $json_ld = [$productSchema, seo_breadcrumb_schema($crumbItems)];
 
+if ($isPublic && seo_wants_markdown()) {
+    seo_render_deal_markdown($deal, $siteName, $canonical_url, $dealSummaryText, $expired, $dealHighlights);
+}
+
 require_once __DIR__ . '/includes/header.php';
 ?>
 

@@ -1,5 +1,7 @@
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
+Allow: /.well-known/
 Disallow: /admin/
 Disallow: /config/
 Disallow: /includes/

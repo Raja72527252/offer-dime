@@ -64,6 +64,15 @@ if (preg_match('#^/indexnow-([a-f0-9]{32})\.txt$#i', $uriPath, $m)) {
     require __DIR__ . '/feed.php';
     return true;
 }
+if ($uriPath === '/.well-known/mcp/server-card.json') {
+    $_GET['card'] = '1';
+    require __DIR__ . '/mcp.php';
+    return true;
+}
+if ($uriPath === '/mcp' || $uriPath === '/mcp/') {
+    require __DIR__ . '/mcp.php';
+    return true;
+}
 
 if (preg_match('#^/us/?$#i', $uriPath)) {
     $_GET['geo'] = 'US';

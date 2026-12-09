@@ -29,6 +29,21 @@ $footerStores = array_slice(!empty($allFooterStores) ? $allFooterStores : get_st
                     <span class="footer-trust-pill">Community Voted</span>
                     <span class="footer-trust-pill">Daily Price Drops</span>
                 </div>
+                <?php $footerContact = seo_business_contact_info(); ?>
+                <div class="mt-3 small text-white-50">
+                    <?php if ($footerContact['email'] !== ''): ?>
+                        <div class="mb-1">Email: <a href="<?= e('mailto:' . $footerContact['email']) ?>" class="link-light text-decoration-none"><?= e($footerContact['email']) ?></a></div>
+                    <?php endif; ?>
+                    <?php if ($footerContact['phone'] !== '' && $footerContact['phone_href'] !== ''): ?>
+                        <div class="mb-1">Phone: <a href="<?= e('tel:' . $footerContact['phone_href']) ?>" class="link-light text-decoration-none"><?= e($footerContact['phone']) ?></a></div>
+                    <?php endif; ?>
+                    <?php if ($footerContact['address_text'] !== ''): ?>
+                        <address class="mb-0 text-white-50" style="font-style: normal;"><?= e($footerContact['address_text']) ?></address>
+                    <?php endif; ?>
+                    <?php if ($footerContact['email'] === '' && $footerContact['phone'] === ''): ?>
+                        <div>Questions? <a href="<?= e(url('contact.php')) ?>" class="link-light">Contact our team</a></div>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <div class="col-lg-7">

@@ -67,9 +67,23 @@ require_once __DIR__ . '/includes/header.php';
 
 <div class="card p-4 p-md-5 mx-auto" style="max-width: 720px;">
     <h1 class="h3 fw-bold mb-2">Contact Us</h1>
-    <p class="text-muted-custom mb-4">
+    <p class="text-muted-custom mb-3">
         Have deal feedback, an account question, or a business inquiry? Fill out the form below.
     </p>
+    <?php $pageContact = seo_business_contact_info(); ?>
+    <?php if ($pageContact['email'] !== '' || $pageContact['phone'] !== '' || $pageContact['address_text'] !== ''): ?>
+        <div class="border rounded-3 p-3 bg-light-subtle small mb-4">
+            <?php if ($pageContact['email'] !== ''): ?>
+                <div class="mb-1"><strong>Email:</strong> <a href="<?= e('mailto:' . $pageContact['email']) ?>"><?= e($pageContact['email']) ?></a></div>
+            <?php endif; ?>
+            <?php if ($pageContact['phone'] !== '' && $pageContact['phone_href'] !== ''): ?>
+                <div class="mb-1"><strong>Telephone:</strong> <a href="<?= e('tel:' . $pageContact['phone_href']) ?>"><?= e($pageContact['phone']) ?></a></div>
+            <?php endif; ?>
+            <?php if ($pageContact['address_text'] !== ''): ?>
+                <address class="mb-0"><strong>Address:</strong> <?= e($pageContact['address_text']) ?></address>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 
     <?php if (!empty($errors['form'])): ?>
         <div class="alert alert-danger py-2 small"><?= e($errors['form']) ?></div>

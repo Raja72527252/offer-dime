@@ -196,11 +196,54 @@ function render_seo_head(array $meta): string
         }
     }
 
+    // Emit RFC 8288 Link + Vary: Accept headers before any HTML output
+    if ($canonical !== '' || !str_starts_with($robots, 'noindex')) {
+        seo_emit_agent_headers($canonical !== '' ? $canonical : null, str_starts_with($robots, 'noindex'));
+    }
+
     return implode("\n    ", $out);
 }
 
 /**
- * Build Schema.org Organization JSON-LD for OfferDime.
+ * Return sanitized machine-readable business contact & address fields saved in `settings`.
+ *
+ * @return array{email: string, phone: string, phone_href: string, street: string, city: string, region: string, postal: string, country: string, address_text: string, has_address: bool}
+ */
+function seo_business_contact_info(): array
+{
+    $emailRaw = trim((string) setting('contact_email', ''));
+    $email = ($emailRaw !== '' && filter_var($emailRaw, FILTER_VALIDATE_EMAIL)) ? $emailRaw : '';
+
+    $phone = trim((string) setting('contact_phone', ''));
+    $phoneClean = preg_replace('/[^0-9+]/', '', $phone) ?? '';
+    $phoneHref = strlen($phoneClean) >= 7 ? $phoneClean : '';
+    if ($phoneHref === '') {
+        $phone = '';
+    }
+
+    $street = trim((string) setting('business_street', ''));
+    $city = trim((string) setting('business_city', ''));
+    $region = trim((string) setting('business_region', ''));
+    $postal = trim((string) setting('business_postal_code', ''));
+    $country = strtoupper(trim((string) setting('business_country', '')));
+
+    $parts = array_values(array_filter([$street, $city, $region, $postal, $country], static fn (string $v): bool => $v !== ''));
+    return [
+        'email'        => $email,
+        'phone'        => $phone,
+        'phone_href'   => $phoneHref,
+        'street'       => $street,
+        'city'         => $city,
+        'region'       => $region,
+        'postal'       => $postal,
+        'country'      => $country,
+        'address_text' => implode(', ', $parts),
+        'has_address'  => !empty($parts),
+    ];
+}
+
+/**
+ * Build Schema.org Organization JSON-LD for OfferDime with full contact & PostalAddress details when configured.
  *
  * @return array<string, mixed>
  */
@@ -225,6 +268,7 @@ function seo_organization_schema(string $siteName): array
         }
     }
 
+    $contact = seo_business_contact_info();
     $org = [
         '@context' => 'https://schema.org',
         '@type'    => 'Organization',
@@ -235,6 +279,46 @@ function seo_organization_schema(string $siteName): array
             'url'   => url('assets/img/logo.png'),
         ],
     ];
+    if ($contact['email'] !== '') {
+        $org['email'] = $contact['email'];
+    }
+    if ($contact['phone'] !== '') {
+        $org['telephone'] = $contact['phone'];
+    }
+    if ($contact['has_address']) {
+        $addr = ['@type' => 'PostalAddress'];
+        if ($contact['street'] !== '') {
+            $addr['streetAddress'] = $contact['street'];
+        }
+        if ($contact['city'] !== '') {
+            $addr['addressLocality'] = $contact['city'];
+        }
+        if ($contact['region'] !== '') {
+            $addr['addressRegion'] = $contact['region'];
+        }
+        if ($contact['postal'] !== '') {
+            $addr['postalCode'] = $contact['postal'];
+        }
+        if ($contact['country'] !== '') {
+            $addr['addressCountry'] = $contact['country'];
+        }
+        $org['address'] = $addr;
+    }
+
+    $contactPoint = [
+        '@type'             => 'ContactPoint',
+        'contactType'       => 'customer support',
+        'url'               => url('contact.php'),
+        'availableLanguage' => ['English', 'Hindi'],
+    ];
+    if ($contact['email'] !== '') {
+        $contactPoint['email'] = $contact['email'];
+    }
+    if ($contact['phone'] !== '') {
+        $contactPoint['telephone'] = $contact['phone'];
+    }
+    $org['contactPoint'] = $contactPoint;
+
     if (!empty($sameAs)) {
         $org['sameAs'] = array_values(array_unique($sameAs));
     }
@@ -1340,4 +1424,264 @@ function seo_indexnow_ping_deals(PDO $pdo, array $dealIds): void
     if (!empty($urls)) {
         seo_indexnow_ping_urls($pdo, $urls);
     }
+}
+
+/**
+ * Detect whether the HTTP client prefers Markdown (`Accept: text/markdown` or `?format=markdown`).
+ */
+function seo_wants_markdown(): bool
+{
+    if (PHP_SAPI === 'cli' || strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'GET') {
+        return false;
+    }
+    if (strtolower(trim((string) ($_GET['format'] ?? ''))) === 'markdown') {
+        return true;
+    }
+
+    $accept = strtolower(trim((string) ($_SERVER['HTTP_ACCEPT'] ?? '')));
+    if ($accept === '' || !str_contains($accept, 'text/markdown')) {
+        return false;
+    }
+
+    $mdQ = null;
+    $htmlQ = null;
+    foreach (explode(',', $accept) as $part) {
+        $segs = array_map('trim', explode(';', trim($part)));
+        $mime = $segs[0] ?? '';
+        $q = 1.0;
+        foreach (array_slice($segs, 1) as $param) {
+            if (str_starts_with($param, 'q=')) {
+                $q = max(0.0, min(1.0, (float) substr($param, 2)));
+            }
+        }
+        if ($mime === 'text/markdown') {
+            $mdQ = $q;
+        } elseif ($mime === 'text/html') {
+            $htmlQ = $q;
+        }
+    }
+
+    if ($mdQ === null || $mdQ <= 0.0) {
+        return false;
+    }
+
+    return $htmlQ === null || $mdQ >= $htmlQ;
+}
+
+/**
+ * Emit RFC 8288 Link discovery headers + Vary: Accept before response body starts.
+ */
+function seo_emit_agent_headers(?string $markdownAltUrl = null, bool $isPrivatePage = false): void
+{
+    static $emitted = false;
+    if ($emitted || PHP_SAPI === 'cli' || headers_sent()) {
+        return;
+    }
+    $emitted = true;
+
+    header('Vary: Accept', false);
+    if ($isPrivatePage) {
+        return;
+    }
+
+    $altTarget = ($markdownAltUrl !== null && $markdownAltUrl !== '') ? $markdownAltUrl : seo_clean_canonical(null);
+    $links = [
+        '<' . url('llms.txt') . '>; rel="describedby"; type="text/plain"',
+        '<' . url('sitemap.xml') . '>; rel="sitemap"; type="application/xml"',
+        '<' . url('.well-known/mcp/server-card.json') . '>; rel="service-desc"; type="application/json"',
+        '<' . geo_region_url('feed.xml', geo_active_country()) . '>; rel="alternate"; type="application/rss+xml"',
+    ];
+    if ($altTarget !== '') {
+        $links[] = '<' . $altTarget . '>; rel="alternate"; type="text/markdown"';
+    }
+    header('Link: ' . implode(', ', $links));
+}
+
+/**
+ * Output token-efficient UTF-8 Markdown with Link + Vary headers and exit cleanly.
+ */
+function seo_send_markdown_response(string $markdown, string $altUrl): void
+{
+    seo_emit_agent_headers($altUrl, false);
+    if (!headers_sent()) {
+        header('Content-Type: text/markdown; charset=utf-8');
+        header('X-Robots-Tag: index, follow', true);
+    }
+    echo $markdown;
+    exit;
+}
+
+/**
+ * Format a compact Markdown list of deals (shared across homepage, store, category, and hub responses).
+ *
+ * @param array<int, array<string, mixed>> $deals
+ */
+function seo_markdown_deals_section(array $deals): string
+{
+    if (empty($deals)) {
+        return "_No active deals available in this view._\n";
+    }
+
+    $lines = [];
+    foreach (array_slice($deals, 0, 20) as $d) {
+        $country = geo_normalize_country($d['country'] ?? 'IN');
+        $currency = strtoupper(trim((string) ($d['currency'] ?? geo_currency_for_country($country))));
+        $dealHref = deal_url((string) ($d['slug'] ?? ''), $country);
+        $title = trim((string) ($d['title'] ?? 'Deal'));
+        $store = trim((string) ($d['store_name'] ?? ''));
+        $coupon = trim((string) ($d['coupon_code'] ?? ''));
+        $hasPrice = ($d['price'] !== null && $d['price'] !== '' && is_numeric($d['price']));
+        $priceTxt = '';
+        if ($hasPrice) {
+            $priceTxt = ((float) $d['price'] <= 0) ? 'FREE' : format_deal_price($d['price'], $currency, false);
+        }
+        $metaParts = array_filter([
+            $priceTxt !== '' ? "Price: {$priceTxt}" : '',
+            $store !== '' ? "Store: {$store}" : '',
+            $coupon !== '' ? "Coupon: `{$coupon}`" : '',
+            !empty($d['heat']) ? "Heat: {$d['heat']}" : '',
+        ]);
+        $lines[] = "- [{$title}]({$dealHref})" . (!empty($metaParts) ? (' — ' . implode(' | ', $metaParts)) : '');
+    }
+
+    return implode("\n", $lines) . "\n";
+}
+
+/**
+ * Render clean homepage Markdown representation for AI agents requesting `Accept: text/markdown`.
+ *
+ * @param array<int, array<string, mixed>> $deals
+ * @param array<int, array<string, mixed>> $categories
+ * @param array<int, array<string, mixed>> $stores
+ */
+function seo_render_homepage_markdown(string $siteName, string $country, string $description, string $canonicalUrl, array $deals, array $categories, array $stores): void
+{
+    $isUs = geo_normalize_country($country) === 'US';
+    $regionLabel = $isUs ? 'United States (USD)' : 'India (INR)';
+    $contact = seo_business_contact_info();
+
+    $md = [];
+    $md[] = "# {$siteName} — {$regionLabel} Online Deals & Coupons";
+    $md[] = '';
+    $md[] = "> {$description}";
+    $md[] = '';
+    $md[] = "## Quick Navigation";
+    $md[] = "- [India Deals (INR)](" . url('') . ")";
+    $md[] = "- [US Deals (USD)](" . url('us/') . ")";
+    $md[] = "- [All Stores](" . geo_region_url('store', $country) . ")";
+    $md[] = "- [All Categories](" . geo_region_url('category', $country) . ")";
+    $md[] = "- [RSS Feed](" . geo_region_url('feed.xml', $country) . ")";
+    $md[] = "- [llms.txt](" . url('llms.txt') . ")";
+    $md[] = "- [MCP Server Card](" . url('.well-known/mcp/server-card.json') . ")";
+    $md[] = '';
+    $md[] = "## Top Active Deals";
+    $md[] = seo_markdown_deals_section($deals);
+    if (!empty($categories)) {
+        $md[] = "## Categories";
+        $catLinks = [];
+        foreach (array_slice($categories, 0, 17) as $c) {
+            $catLinks[] = '[' . (string) $c['name'] . '](' . category_url((string) $c['slug'], $country) . ')';
+        }
+        $md[] = implode(' | ', $catLinks);
+        $md[] = '';
+    }
+    if (!empty($stores)) {
+        $md[] = "## Top Stores";
+        $stLinks = [];
+        foreach (array_slice($stores, 0, 15) as $st) {
+            $stLinks[] = '[' . (string) $st['name'] . '](' . store_url((string) $st['slug'], $country) . ')';
+        }
+        $md[] = implode(' | ', $stLinks);
+        $md[] = '';
+    }
+    $md[] = "## Contact & Policies";
+    if ($contact['email'] !== '') {
+        $md[] = "- Email: [{$contact['email']}](mailto:{$contact['email']})";
+    }
+    if ($contact['phone'] !== '' && $contact['phone_href'] !== '') {
+        $md[] = "- Phone: [{$contact['phone']}](tel:{$contact['phone_href']})";
+    }
+    if ($contact['address_text'] !== '') {
+        $md[] = "- Address: {$contact['address_text']}";
+    }
+    $md[] = "- [Contact Form](" . url('contact.php') . ") | [About](" . url('about.php') . ") | [Privacy Policy](" . url('privacy.php') . ") | [Affiliate Disclosure](" . url('affiliate-disclosure.php') . ")";
+
+    seo_send_markdown_response(implode("\n", $md) . "\n", $canonicalUrl);
+}
+
+/**
+ * Render clean single-deal Markdown representation for `Accept: text/markdown`.
+ *
+ * @param array{highlights: array<int, array{label: string, value: string}>, steps: string[]} $highlightsData
+ */
+function seo_render_deal_markdown(array $deal, string $siteName, string $canonicalUrl, string $summaryText, bool $expired, array $highlightsData): void
+{
+    $country = geo_normalize_country($deal['country'] ?? 'IN');
+    $currency = strtoupper(trim((string) ($deal['currency'] ?? geo_currency_for_country($country))));
+    $hasPrice = ($deal['price'] !== null && $deal['price'] !== '' && is_numeric($deal['price']));
+    $priceStr = $hasPrice ? (((float) $deal['price'] <= 0) ? 'FREE' : format_deal_price($deal['price'], $currency, false)) : 'See Offer';
+    $mrpStr = ($deal['mrp'] !== null && $deal['mrp'] !== '' && is_numeric($deal['mrp'])) ? format_deal_price($deal['mrp'], $currency, false) : '';
+
+    $md = [];
+    $md[] = '# ' . trim((string) $deal['title']);
+    $md[] = '';
+    $md[] = '- **Status:** ' . ($expired ? 'Expired' : 'Active');
+    $md[] = '- **Price:** ' . $priceStr . ($mrpStr !== '' ? " (Regular: {$mrpStr})" : '');
+    if (!empty($deal['store_name'])) {
+        $md[] = '- **Store:** ' . (string) $deal['store_name'];
+    }
+    if (!empty($deal['category_name'])) {
+        $md[] = '- **Category:** ' . (string) $deal['category_name'];
+    }
+    if (!empty($deal['coupon_code'])) {
+        $md[] = '- **Coupon Code:** `' . trim((string) $deal['coupon_code']) . '`';
+    }
+    $md[] = '- **Canonical URL:** ' . $canonicalUrl;
+    $md[] = '';
+    $md[] = '## Summary';
+    $md[] = $summaryText;
+    if (!empty($deal['description'])) {
+        $md[] = '';
+        $md[] = '## Offer Details';
+        $md[] = trim((string) $deal['description']);
+    }
+    if (!empty($highlightsData['steps'])) {
+        $md[] = '';
+        $md[] = '## How to Grab';
+        foreach ($highlightsData['steps'] as $i => $s) {
+            $md[] = ($i + 1) . '. ' . $s;
+        }
+    }
+
+    seo_send_markdown_response(implode("\n", $md) . "\n", $canonicalUrl);
+}
+
+/**
+ * Render clean Store / Category / Hub collection Markdown response for `Accept: text/markdown`.
+ *
+ * @param array<int, array<string, mixed>> $deals
+ * @param array<int, array{q: string, a: string}> $faqs
+ */
+function seo_render_collection_markdown(string $heading, string $description, string $canonicalUrl, array $deals, array $faqs = []): void
+{
+    $md = [
+        "# {$heading}",
+        '',
+        "> {$description}",
+        '',
+        '- **Canonical URL:** ' . $canonicalUrl,
+        '',
+        '## Live Offers',
+        seo_markdown_deals_section($deals),
+    ];
+    if (!empty($faqs)) {
+        $md[] = '## Frequently Asked Questions';
+        foreach ($faqs as $faq) {
+            $md[] = '### ' . (string) $faq['q'];
+            $md[] = (string) $faq['a'];
+            $md[] = '';
+        }
+    }
+
+    seo_send_markdown_response(implode("\n", $md) . "\n", $canonicalUrl);
 }

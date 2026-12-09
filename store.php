@@ -45,6 +45,13 @@ if ($slug === '') {
             ['name' => $isUsRegion ? 'US Stores' : 'All Stores', 'url' => $canonical_url],
         ]),
     ];
+    if (seo_wants_markdown()) {
+        $mdLines = ['# ' . ($isUsRegion ? 'All US Stores & Top Brands' : 'All Stores & Top Brands'), '', "> {$page_description}", ''];
+        foreach (array_slice($storesList, 0, 50) as $st) {
+            $mdLines[] = '- [' . (string) $st['name'] . '](' . store_url((string) $st['slug'], $activeCountry) . ') (' . (int) $st['deal_count'] . ' deals)';
+        }
+        seo_send_markdown_response(implode("\n", $mdLines) . "\n", $canonical_url);
+    }
     require_once __DIR__ . '/includes/header.php';
     ?>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -170,6 +177,9 @@ $json_ld = [
     seo_itemlist_schema($deals, $storeName . ($isUsRegion ? ' US Deals & Promo Codes on ' : ' Deals & Coupons in India on ') . $siteName),
     seo_faq_schema($storeFaqs),
 ];
+if (seo_wants_markdown()) {
+    seo_render_collection_markdown($storeName . ' Deals & Coupons', $storeGuideText, $canonical_url, $deals, $storeFaqs);
+}
 require_once __DIR__ . '/includes/header.php';
 ?>
 

@@ -24,6 +24,11 @@
 - [India RSS Feed](https://www.offerdime.com/feed.xml)
 - [US RSS Feed](https://www.offerdime.com/us/feed.xml)
 
+## AI Agent & MCP Discovery
+- [MCP Server Card (SEP-1649)](https://www.offerdime.com/.well-known/mcp/server-card.json)
+- [MCP HTTP Endpoint](https://www.offerdime.com/mcp)
+- Supports `Accept: text/markdown` content negotiation on deal, store, category, and homepage URLs.
+
 ## Policies
 - [Affiliate Disclosure](https://www.offerdime.com/affiliate-disclosure.php)
 - [Privacy Policy](https://www.offerdime.com/privacy.php)

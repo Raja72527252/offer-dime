@@ -52,6 +52,8 @@ ErrorDocument 500 /500.php
     RewriteRule ^feed\.xml$ feed.php [L]
     RewriteRule ^us/feed\.xml$ feed.php?geo=US [L]
     RewriteRule ^indexnow-([a-f0-9]{32})\.txt$ feed.php?indexnow=$1 [L]
+    RewriteRule ^\.well-known/mcp/server-card\.json$ mcp.php?card=1 [L]
+    RewriteRule ^mcp/?$ mcp.php [L,QSA]
 </IfModule>
 
 # Security headers

@@ -36,6 +36,13 @@ if ($slug === '') {
             ['name' => 'Categories', 'url' => $canonical_url],
         ]),
     ];
+    if (seo_wants_markdown()) {
+        $mdLines = ['# ' . ($isUsRegion ? 'All US Deal Categories' : 'All Categories'), '', "> {$page_description}", ''];
+        foreach ($cats as $c) {
+            $mdLines[] = '- [' . (string) $c['name'] . '](' . category_url((string) $c['slug'], $activeCountry) . ') (' . (int) $c['deal_count'] . ' deals)';
+        }
+        seo_send_markdown_response(implode("\n", $mdLines) . "\n", $canonical_url);
+    }
     require_once __DIR__ . '/includes/header.php';
     ?>
     <h1 class="h4 fw-bold mb-1"><?= $isUsRegion ? 'All US Deal Categories' : 'All Categories' ?></h1>
@@ -130,6 +137,9 @@ $json_ld = [
     seo_itemlist_schema($deals, $catName . ($isUsRegion ? ' US Deals on ' : ' Deals in India on ') . $siteName),
     seo_faq_schema($categoryFaqs),
 ];
+if (seo_wants_markdown()) {
+    seo_render_collection_markdown($catName . ($isUsRegion ? ' US Deals & Offers' : ' Deals & Offers in India'), $categoryGuideText, $canonical_url, $deals, $categoryFaqs);
+}
 require_once __DIR__ . '/includes/header.php';
 ?>
 

@@ -263,6 +263,10 @@ $json_ld = [
     seo_itemlist_schema($deals, ($isUsRegion ? 'Featured US Deals on ' : 'Featured Deals in India on ') . $siteName),
 ];
 
+if (seo_wants_markdown()) {
+    seo_render_homepage_markdown($siteName, $activeCountry, $page_description, $canonical_url, $deals, $categories, $topSidebarStores);
+}
+
 require_once __DIR__ . '/includes/header.php';
 ?>
 

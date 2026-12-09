@@ -104,6 +104,10 @@ $json_ld = [
     seo_faq_schema($hubFaqs),
 ];
 
+if (seo_wants_markdown()) {
+    seo_render_collection_markdown((string) $hub['h1'], (string) $hub['desc'], $canonical_url, $deals, $hubFaqs);
+}
+
 require_once __DIR__ . '/includes/header.php';
 ?>
 
